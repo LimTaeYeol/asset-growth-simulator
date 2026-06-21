@@ -1,0 +1,2560 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>자산 성장 시뮬레이터 · 인생 경제 RPG</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  :root {
+    --bg: #fffaf3;
+    --card: #ffffff;
+    --text: #1f2933;
+    --muted: #6b7280;
+    --line: #eadfd2;
+    --accent: #f59e0b;
+    --accent-deep: #b45309;
+    --soft: #fff3dd;
+    --soft-gray: #f9fafb;
+    --good: #16a34a;
+    --bad: #dc2626;
+    --rpg: #7c3aed;
+    --rpg-soft: #f3e8ff;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: Pretendard, Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+
+  header { padding: 44px 20px 24px; text-align: center; }
+  header h1 { margin: 0 0 6px; font-size: clamp(28px, 5vw, 44px); letter-spacing: -0.04em; }
+  header p { margin: 0 auto; max-width: 820px; color: var(--muted); font-size: 16px; }
+  .header-label {
+    font-size: 12px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--accent-deep); margin-bottom: 14px;
+  }
+  .header-subtitle {
+    font-size: clamp(15px, 2.4vw, 18px); font-weight: 700; color: var(--rpg);
+    margin: 0 0 16px; letter-spacing: -0.01em;
+  }
+  .header-credit { margin-top: 12px; font-size: 13px; color: var(--muted); }
+  .header-credit strong { color: var(--text); font-weight: 800; }
+
+  .intent-card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+    padding: 16px 18px; margin-bottom: 20px;
+  }
+  .intent-card h3 { margin: 0 0 8px; font-size: 14px; }
+  .intent-card p { margin: 0; font-size: 13px; color: #4b5563; }
+  .intent-card p.intent-note {
+    margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line);
+    color: var(--muted); font-size: 12px;
+  }
+
+  main { width: min(1180px, calc(100% - 32px)); margin: 0 auto 56px; }
+
+  .notice {
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 16px 18px;
+    margin-bottom: 20px;
+    color: #6b4300;
+  }
+
+  .layout { display: grid; grid-template-columns: 390px 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 920px) { .layout { grid-template-columns: 1fr; } }
+
+  .panel, .result-card, .chart-card, .table-card, .rpg-card, .impact-card, .scenario-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    box-shadow: 0 10px 30px rgba(80, 52, 20, 0.06);
+  }
+
+  .panel { padding: 20px; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
+  @media (max-width: 920px) { .panel { position: static; max-height: none; } }
+
+  .section { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 18px; }
+  .section:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
+  .section h2 { font-size: 17px; margin: 0 0 12px; letter-spacing: -0.02em; }
+
+  label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; color: #374151; }
+  .field { margin-bottom: 13px; }
+
+  input, select {
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 11px 12px;
+    font-size: 15px;
+    background: #fff;
+    color: var(--text);
+    outline: none;
+  }
+
+  .percent-wrap { position: relative; }
+  .percent-wrap input { padding-right: 34px; }
+  .percent-wrap::after {
+    content: "%";
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    font-weight: 700;
+    pointer-events: none;
+  }
+
+  /* 입력칸 안에 단위(원/만원/세/년)를 항상 보이게 표시 — 입력 중에도 사라지지 않음 */
+  .money-wrap, .unit-wrap { position: relative; }
+  .money-wrap input { padding-right: 46px; }
+  .unit-wrap input { padding-right: 30px; }
+  .money-wrap::after, .unit-wrap::after {
+    content: attr(data-unit);
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    font-weight: 700;
+    font-size: 13px;
+    pointer-events: none;
+  }
+
+  input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.16); }
+
+  .hint { margin-top: 4px; font-size: 12px; color: var(--muted); min-height: 18px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btn-row { display: flex; gap: 10px; margin-top: 16px; }
+
+  button {
+    border: 0;
+    border-radius: 14px;
+    padding: 12px 14px;
+    font-weight: 800;
+    cursor: pointer;
+    background: var(--accent);
+    color: white;
+    flex: 1;
+    font-size: 14px;
+  }
+  button.secondary { background: #f3f4f6; color: #374151; }
+  button.ghost { background: var(--rpg-soft); color: var(--rpg); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .results { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+  @media (max-width: 1100px) { .results { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 560px) { .results { grid-template-columns: 1fr; } }
+
+  .result-card { padding: 18px; }
+  .result-card.highlight { border: 1px solid var(--accent); background: linear-gradient(180deg, #fff 0%, #fff7e8 100%); }
+  .result-card .label { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+  .result-card .value { font-size: 24px; font-weight: 900; letter-spacing: -0.04em; }
+  .result-card .sub { margin-top: 6px; font-size: 12px; color: var(--muted); }
+
+  .chart-card, .table-card, .rpg-card, .impact-card, .scenario-card { padding: 20px; margin-bottom: 20px; }
+  .chart-card h2, .table-card h2, .rpg-card h2, .impact-card h2, .scenario-card h2 { margin: 0 0 14px; font-size: 18px; }
+
+  .chart-wrap { height: 380px; }
+  .chart-wrap.small { height: 260px; }
+
+  .two-charts { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 760px) { .two-charts { grid-template-columns: 1fr; } }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 12px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: #6b7280; font-size: 12px; background: #fffaf3; }
+  tr.milestone-row { background: #fff3dd; }
+  tr.milestone-row td:first-child { font-weight: 800; }
+
+  .table-scroll { overflow-x: auto; }
+
+  .insight {
+    background: var(--soft-gray);
+    border: 1px dashed var(--line);
+    border-radius: 16px;
+    padding: 14px;
+    color: #4b5563;
+    font-size: 14px;
+    margin-top: 12px;
+  }
+
+  footer { width: min(1180px, calc(100% - 32px)); margin: 0 auto 40px; color: var(--muted); font-size: 13px; text-align: center; }
+
+  /* RPG card */
+  .rpg-card { border: 1px solid #e9d5ff; background: linear-gradient(180deg, #fff 0%, #faf5ff 100%); }
+  .rpg-top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  .level-badge {
+    width: 72px; height: 72px; border-radius: 50%;
+    background: var(--rpg); color: white;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-weight: 900; flex-shrink: 0;
+  }
+  .level-badge small { font-size: 10px; font-weight: 700; opacity: 0.85; }
+  .level-badge span { font-size: 22px; line-height: 1; }
+  .level-info { flex: 1; min-width: 180px; }
+  .level-info .lv-title { font-weight: 800; font-size: 15px; margin-bottom: 4px; }
+  .level-info .lv-sub { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+
+  .xp-bar { height: 10px; border-radius: 6px; background: #ede9fe; overflow: hidden; flex: 1; }
+  .xp-bar > div { height: 100%; background: var(--rpg); border-radius: 6px; transition: width 0.4s ease; }
+  .xp-bar-row { display: flex; align-items: center; gap: 8px; }
+  .chart-hint { font-size: 13px; color: #6b7280; margin: 4px 0 12px; }
+  .field-sub { font-size: 11px; font-weight: 400; color: var(--muted); }
+  .manwon-toggle { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; margin-bottom: 12px; cursor: pointer; }
+  .manwon-toggle input { width: auto; cursor: pointer; }
+  .xp-bar-tick { font-size: 11px; color: #6b7280; white-space: nowrap; flex-shrink: 0; }
+  .xp-bar-tick-end { font-weight: 600; }
+
+  .quest-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 760px) { .quest-grid { grid-template-columns: 1fr; } }
+
+  .quest-item {
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 14px;
+    background: #fff;
+  }
+  .quest-item.done { border-color: var(--good); background: #f0fdf4; }
+  .quest-item .qhead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .quest-item .qtitle { font-weight: 800; font-size: 13px; }
+  .quest-item .qbadge {
+    font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+    background: #f3f4f6; color: #6b7280;
+  }
+  .quest-item.done .qbadge { background: var(--good); color: white; }
+  .quest-bar { height: 8px; border-radius: 6px; background: #f3f4f6; overflow: hidden; margin-top: 6px; }
+  .quest-bar > div { height: 100%; background: var(--accent); border-radius: 6px; }
+  .quest-item.done .quest-bar > div { background: var(--good); }
+  .quest-foot { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  /* Impact analysis */
+  .impact-list { display: flex; flex-direction: column; gap: 10px; }
+  .impact-row {
+    display: flex; justify-content: space-between; align-items: center;
+    border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px;
+    gap: 12px; flex-wrap: wrap;
+  }
+  .impact-row .iname { font-weight: 700; font-size: 14px; }
+  .impact-row .idesc { font-size: 12px; color: var(--muted); }
+  .impact-delta { font-weight: 900; font-size: 15px; white-space: nowrap; }
+  .impact-delta.good { color: var(--good); }
+  .impact-delta.bad { color: var(--bad); }
+  .impact-delta.flat { color: var(--muted); }
+
+  /* Scenario */
+  .scenario-form { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .scenario-form input { flex: 1; min-width: 160px; }
+  .scenario-form button { flex: 0 0 auto; padding: 11px 16px; }
+  .scenario-list { display: flex; flex-direction: column; gap: 8px; }
+  .scenario-row {
+    display: flex; align-items: center; justify-content: space-between;
+    border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; gap: 10px; flex-wrap: wrap;
+  }
+  .scenario-row .sname { font-weight: 700; font-size: 14px; }
+  .scenario-row .smeta { font-size: 12px; color: var(--muted); }
+  .badge-latest { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; background: #22c55e; border-radius: 999px; padding: 1px 8px; margin-right: 2px; vertical-align: middle; }
+  .scenario-row .sbtns { display: flex; gap: 6px; }
+  .scenario-row .sbtns button { flex: 0 0 auto; padding: 6px 10px; font-size: 12px; }
+  .scenario-empty { font-size: 13px; color: var(--muted); padding: 8px 2px; }
+
+  .salary-compare-wrap { margin-top: 14px; }
+
+  /* 빠른 이동 내비게이션 */
+  .quicknav {
+    display: flex; gap: 8px; flex-wrap: wrap;
+    margin-bottom: 20px; position: sticky; top: 8px; z-index: 20;
+    background: rgba(255, 250, 243, 0.92); backdrop-filter: blur(4px);
+    padding: 8px; border-radius: 16px; border: 1px solid var(--line);
+  }
+  .quicknav a {
+    font-size: 13px; font-weight: 700; color: var(--accent-deep);
+    background: #fff; border: 1px solid var(--line); border-radius: 999px;
+    padding: 6px 12px; text-decoration: none; white-space: nowrap;
+  }
+  .quicknav a:hover { background: var(--soft); }
+
+  /* RPG 헤더 / 경제적 자유 목표 / 단계 트랙 */
+  .rpg-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .rpg-head h2 { margin: 0; }
+  .freedom-btn {
+    background: var(--rpg-soft); color: var(--rpg); flex: 0 0 auto;
+    font-size: 13px; padding: 8px 14px; border-radius: 999px;
+  }
+  .freedom-goal-line { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+  .freedom-goal-line strong { color: var(--text); font-weight: 800; }
+  .tier-name { font-weight: 800; font-size: 13px; margin-bottom: 4px; }
+  .tier-sub { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .tier-track { display: flex; gap: 6px; margin: 16px 0 4px; flex-wrap: wrap; }
+  .tier-seg {
+    flex: 1; min-width: 86px; text-align: center; font-size: 11px; font-weight: 800;
+    padding: 8px 4px; border-radius: 10px; background: #f3f4f6; color: #9ca3af;
+    border: 1px solid var(--line);
+  }
+  .tier-seg.done { opacity: 0.85; }
+  .tier-seg.active { box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.08); transform: scale(1.03); }
+
+  /* 경제적 자유 계산기 모달 */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(31, 41, 51, 0.55);
+    display: none; align-items: center; justify-content: center;
+    padding: 20px; z-index: 100;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal-box {
+    background: #fff; border-radius: 20px; max-width: 560px; width: 100%;
+    max-height: 86vh; overflow-y: auto; padding: 24px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .modal-head h3 { margin: 0; font-size: 19px; }
+  .modal-close { background: none; color: var(--muted); font-size: 18px; padding: 4px 8px; flex: 0 0 auto; }
+  .modal-body p { font-size: 14px; color: #374151; margin: 0 0 14px; }
+  .freedom-section { margin-bottom: 18px; }
+  .freedom-section h4 { margin: 0 0 8px; font-size: 15px; color: var(--text); letter-spacing: -0.01em; }
+  .freedom-source-box, .freedom-term-box {
+    border-radius: 0 14px 14px 0; padding: 12px 14px 4px; margin-bottom: 14px;
+  }
+  .freedom-source-box { border-left: 3px solid var(--accent); background: var(--soft-gray); }
+  .freedom-term-box { border-left: 3px solid var(--rpg); background: var(--rpg-soft); }
+  .freedom-source-box .box-title, .freedom-term-box .box-title {
+    font-weight: 800; font-size: 13px; margin-bottom: 8px;
+  }
+  .freedom-source-box .box-title { color: var(--accent-deep); }
+  .freedom-term-box .box-title { color: var(--rpg); }
+  .freedom-source-box p, .freedom-term-box p { font-size: 12.5px; color: #4b5563; margin: 0 0 10px; }
+  .freedom-source-box p strong, .freedom-term-box p strong { color: var(--text); }
+  .freedom-calc { display: flex; gap: 10px; margin: 16px 0 10px; flex-wrap: wrap; }
+  .freedom-calc label { display: block; width: 100%; }
+  .freedom-calc input { flex: 1; min-width: 160px; }
+  .freedom-calc button { flex: 0 0 auto; padding: 11px 16px; }
+  .freedom-result { font-size: 14px; background: var(--soft-gray); border-radius: 14px; padding: 14px; min-height: 20px; }
+  .apply-btn { width: 100%; margin-top: 14px; background: var(--rpg); color: #fff; }
+
+  /* 전체 퀘스트 & 업적 모달 */
+  .quest-more-btn { width: 100%; margin-top: 14px; }
+  .quest-modal-note { font-size: 13px; color: #4b5563; margin: 0 0 14px; }
+  .quest-modal-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 12px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap;
+  }
+  .quest-modal-item:last-child { border-bottom: none; }
+  .quest-modal-item .qm-name { font-weight: 700; font-size: 14px; }
+  .quest-modal-item .qm-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .quest-modal-item .qm-status {
+    font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px;
+    background: #f3f4f6; color: #6b7280; white-space: nowrap;
+  }
+  .quest-modal-item.done .qm-status { background: var(--good); color: #fff; }
+  .quest-modal-group-title { font-weight: 800; font-size: 13px; color: var(--rpg); margin: 16px 0 4px; }
+  .quest-modal-group-title:first-child { margin-top: 0; }
+
+  /* 투자 항목별 프리셋 / 비율 합계 안내 */
+  .portfolio-preset { font-size: 12px; padding: 9px 8px; flex: 1.1; min-width: 0; }
+  .alloc-summary { margin-top: 10px; }
+
+  /* 업데이트 내역 모달 */
+  .footer-history-btn {
+    margin-top: 8px; background: none; color: var(--muted); font-size: 12px;
+    text-decoration: underline; padding: 4px 6px;
+  }
+  .history-tabs { display: flex; gap: 8px; margin: 0 0 12px; border-bottom: 1px solid var(--line); }
+  .history-tab { border: none; background: none; padding: 8px 12px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; }
+  .history-tab.active { color: var(--rpg); border-bottom-color: var(--rpg); }
+  /* 투자 포트폴리오 */
+  .portfolio-item { border: 1px solid var(--line); border-radius: 14px; padding: 10px; margin-bottom: 8px; background: #fffefb; }
+  .portfolio-row { display: flex; gap: 6px; align-items: center; }
+  .portfolio-row + .portfolio-row { margin-top: 6px; }
+  .portfolio-row input, .portfolio-row select { font-size: 13px; padding: 9px 10px; }
+  .portfolio-name { flex: 1.3; min-width: 0; }
+  .portfolio-alloc, .portfolio-return { flex: 0.8; min-width: 0; }
+  .portfolio-row .punit { font-size: 12px; color: var(--muted); flex: 0 0 auto; }
+  .portfolio-row button { flex: 0 0 auto; padding: 8px 10px; font-size: 12px; }
+  .portfolio-add-btn { width: 100%; margin-top: 4px; }
+
+  /* 현금 자산 배분 */
+  .priority-select-wrap { margin-bottom: 10px; }
+
+  /* 결과 카드 클릭 연출 */
+  .result-card.clickable { cursor: pointer; transition: transform 0.15s ease; }
+  .result-card.clickable:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(80, 52, 20, 0.12); }
+  @keyframes cardFlash {
+    0% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.45); }
+    100% { box-shadow: 0 0 0 14px rgba(124, 58, 237, 0); }
+  }
+  .flash { animation: cardFlash 0.7s ease-out; }
+
+  /* 영향도 역산 계산기 */
+  .impact-reverse { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 14px; }
+  .impact-reverse h3 { margin: 0 0 10px; font-size: 14px; }
+  .impact-reverse-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .impact-reverse-row input, .impact-reverse-row select { flex: 1; min-width: 120px; }
+  .impact-reverse-row button { flex: 0 0 auto; padding: 11px 16px; }
+  .reverse-apply-btn { margin-top: 8px; padding: 8px 14px; font-size: 13px; }
+  .reverse-cap-note { font-size: 11px; color: var(--muted); margin: -4px 0 10px; }
+
+  .history-item { padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .history-item:last-child { border-bottom: none; }
+  .history-top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .history-version { font-weight: 800; font-size: 14px; color: var(--text); }
+  .history-date { font-size: 12px; color: var(--muted); }
+  .history-desc { font-size: 13px; color: #374151; margin: 0 0 6px; }
+  .history-why { font-size: 12px; color: var(--muted); background: var(--soft-gray); border-radius: 10px; padding: 8px 10px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-label">Personal Finance · Life RPG Prototype</div>
+  <h1>자산 성장 시뮬레이터</h1>
+  <div class="header-subtitle">인생 경제 RPG</div>
+  <p>
+    수입, 지출, 부채, 투자, 부업, 목표 시드머니를 직접 입력하고 부채 청산 시점과 장기 자산 성장 흐름을 확인하는 개인 재무 샌드박스입니다.<br />
+    이제 변수 조정이 목표 달성에 어떤 영향을 주는지, 그리고 성장 과정을 레벨·퀘스트·업적으로도 확인할 수 있습니다.
+  </p>
+  <div class="header-credit">기획 · 제작: <strong>임태열</strong></div>
+</header>
+
+<main>
+  <div class="intent-card">
+    <h3>🎯 제작 의도</h3>
+    <p>
+      게임은 플레이어가 장기 목표를 포기하지 않도록 성장 구조를 설계합니다.<br />
+      반면 현실의 재무 관리는 목표가 너무 멀고 변화가 눈에 잘 보이지 않아 쉽게 동기부여를 잃게 됩니다.<br />
+      저는 이 차이에 관심을 가졌습니다.<br />
+      이 프로젝트는 "게임의 성장 설계 원리를 현실의 자산 관리에 적용할 수 있을까?"라는 질문에서 시작된 실험입니다.<br />
+      부채, 투자, 수입, 지출, 부업 수입 등 다양한 변수를 조정하며 미래를 시뮬레이션하고,
+      그 과정을 RPG의 레벨, 퀘스트, 업적 구조로 시각화하여 장기 목표를 더 직관적으로 이해할 수 있도록 설계했습니다.
+    </p>
+    <p class="intent-note">
+      ※ 여기서 말하는 "경제적 자유"는 단순히 빠른 은퇴가 목적이 아닙니다.
+      금전적 제약이 줄어들수록 배우고, 만들고, 경험하고 싶은 것들을 더 자유롭게 선택할 수 있다고 생각해서 다루는 주제입니다.
+    </p>
+  </div>
+
+  <div class="notice">
+    금액 입력칸은 입력 중 자동으로 3자리 콤마가 적용됩니다.<br />
+    비율 입력칸은 % 단위로 표시되며, 월 투자금은 월급의 투자 비율에 따라 자동 계산됩니다.<br />
+    아래 "영향도 분석"에서는 생활비, 부업, 투자 비율을 조정했을 때 목표 달성 시점이 얼마나 당겨지는지 바로 비교할 수 있습니다.
+  </div>
+
+  <nav class="quicknav">
+    <a href="#resultSection">결과</a>
+    <a href="#rpgSection">RPG 현황</a>
+    <a href="#impactSection">영향도 분석</a>
+    <a href="#chartSection">성장 그래프</a>
+    <a href="#scenarioSection">시나리오</a>
+    <a href="#tableSection">연도별 표</a>
+  </nav>
+
+  <div class="layout">
+    <aside class="panel">
+      <label class="manwon-toggle">
+        <input type="checkbox" id="manWonToggle" onchange="toggleManWonMode(this.checked)" />
+        만원 단위로 입력 <span class="field-sub">(예: 700 입력 → 7,000,000원)</span>
+      </label>
+      <div class="section">
+        <h2>현재 상태</h2>
+        <div class="two">
+          <div class="field">
+            <label>현재 나이</label>
+            <div class="unit-wrap" data-unit="세">
+              <input id="age" type="number" placeholder="예: 30" min="1" />
+            </div>
+          </div>
+          <div class="field">
+            <label>시뮬레이션 기간</label>
+            <div class="unit-wrap" data-unit="년">
+              <input id="years" type="number" placeholder="예: 10" min="1" max="50" />
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <label>현재 현금 자산</label>
+          <div class="money-wrap" data-unit="원">
+            <input id="cash" class="money-input" inputmode="numeric" placeholder="예: 1,000,000" />
+          </div>
+          <div class="hint" data-hint-for="cash"></div>
+        </div>
+        <div class="field">
+          <label>현재 투자 자산</label>
+          <div class="money-wrap" data-unit="원">
+            <input id="investment" class="money-input" inputmode="numeric" placeholder="예: 5,000,000" />
+          </div>
+          <div class="hint" data-hint-for="investment"></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>수입 / 지출</h2>
+        <div class="field">
+          <label>월급</label>
+          <div class="money-wrap" data-unit="원">
+            <input id="salary" class="money-input" inputmode="numeric" placeholder="예: 3,000,000" />
+          </div>
+          <div class="hint" data-hint-for="salary"></div>
+        </div>
+        <div class="field">
+          <label>월 부업 수입</label>
+          <div class="money-wrap" data-unit="원">
+            <input id="sideIncome" class="money-input" inputmode="numeric" placeholder="예: 300,000" />
+          </div>
+          <div class="hint" data-hint-for="sideIncome"></div>
+        </div>
+        <div class="field">
+          <label>월 고정비 <span class="field-sub">(월세 · 보험료 · 통신비 등)</span></label>
+          <div class="money-wrap" data-unit="원">
+            <input id="fixedCost" class="money-input" inputmode="numeric" placeholder="예: 800,000" />
+          </div>
+          <div class="hint" data-hint-for="fixedCost"></div>
+        </div>
+        <div class="field">
+          <label>월 생활비 <span class="field-sub">(식비 · 품위유지비 · 교통비 등)</span></label>
+          <div class="money-wrap" data-unit="원">
+            <input id="livingCost" class="money-input" inputmode="numeric" placeholder="예: 700,000" />
+          </div>
+          <div class="hint" data-hint-for="livingCost"></div>
+        </div>
+        <div class="field">
+          <label>연봉 상승률</label>
+          <div class="percent-wrap">
+            <input id="salaryGrowth" type="number" placeholder="예: 3%" min="0" step="0.1" />
+          </div>
+        </div>
+        <div class="field">
+          <label>연간 물가상승률 <span class="field-sub">(참고용 · 계산에는 반영되지 않음)</span></label>
+          <div class="percent-wrap">
+            <input id="inflationRateRef" type="number" placeholder="예: 2.5%" min="0" step="0.1" />
+          </div>
+          <div class="hint" id="inflationInsight"></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>부채</h2>
+        <div class="field">
+          <label>현재 부채</label>
+          <div class="money-wrap" data-unit="원">
+            <input id="debt" class="money-input" inputmode="numeric" placeholder="예: 0" />
+          </div>
+          <div class="hint" data-hint-for="debt"></div>
+        </div>
+        <div class="two">
+          <div class="field">
+            <label>부채 연이자율</label>
+            <div class="percent-wrap">
+              <input id="debtRate" type="number" placeholder="예: 15%" min="0" step="0.1" />
+            </div>
+          </div>
+          <div class="field">
+            <label>월 상환액</label>
+            <div class="money-wrap" data-unit="원">
+              <input id="debtPayment" class="money-input" inputmode="numeric" placeholder="예: 0" />
+            </div>
+            <div class="hint" data-hint-for="debtPayment"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>투자 포트폴리오</h2>
+        <div class="hint" style="margin-top:-4px;margin-bottom:10px;">각 투자 항목마다 프리셋을 골라 수익률을 채우거나, 직접 입력을 선택해 원하는 값을 넣을 수 있습니다.</div>
+        <div id="portfolioList"></div>
+        <button type="button" class="secondary portfolio-add-btn" onclick="addPortfolioItem()">+ 투자 항목 추가</button>
+        <div class="hint" id="portfolioSummaryHint" style="margin-top:8px;"></div>
+        <div class="field" style="margin-top:14px;">
+          <label>월급 대비 투자 비율</label>
+          <div class="percent-wrap">
+            <input id="monthlyInvestRate" type="number" placeholder="예: 50%" min="0" max="100" step="0.1" />
+          </div>
+          <div class="hint" id="monthlyInvestHint"></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>현금 자산 배분 <span class="field-sub">(선택)</span></h2>
+        <div class="field">
+          <label>월급 대비 현금 적립 비율</label>
+          <div class="percent-wrap">
+            <input id="cashAllocationRate" type="number" placeholder="예: 20%" min="0" max="100" step="0.1" />
+          </div>
+          <div class="hint">비워두면 투자 비율 적용 후 남는 돈이 모두 현금으로 쌓이는 기존 방식이 유지됩니다.</div>
+        </div>
+        <div class="field">
+          <label>현금 자산 연 이율 <span class="field-sub">(선택, CMA/파킹통장 등)</span></label>
+          <div class="percent-wrap">
+            <input id="cashInterestRate" type="number" placeholder="예: 3.0" min="0" max="20" step="0.1" />
+          </div>
+          <div class="hint">자유 현금·비상금·시드머니 적립액 전체에 매달 복리로 적용됩니다. 실제 CMA/파킹통장 금리는 계속 바뀌므로, 가입하려는 상품의 현재 고시 금리를 직접 확인해 입력해주세요. 비워두면 0%(이자 없음)로 계산됩니다.</div>
+        </div>
+        <div class="field priority-select-wrap">
+          <label>비상금 / 시드머니 우선순위</label>
+          <select id="savingsPriority">
+            <option value="emergency_first">비상금 먼저 채우기</option>
+            <option value="seed_first">시드머니 먼저 채우기</option>
+          </select>
+          <div class="hint">현금 적립액이 매달 한 번에 들어오면, 위에서 고른 목표부터 먼저 채우고 남으면 다음 목표로 넘어갑니다. 두 목표 모두 다 채워진 뒤에는 나머지가 자유 현금으로 쌓입니다.</div>
+        </div>
+        <div class="two">
+          <div class="field">
+            <label>월 비상금 적립 한도 <span class="field-sub">(선택)</span></label>
+            <div class="money-wrap" data-unit="원">
+              <input id="emergencyMonthlyAlloc" class="money-input" inputmode="numeric" placeholder="예: 0(무제한)" />
+            </div>
+            <div class="hint" data-hint-for="emergencyMonthlyAlloc"></div>
+          </div>
+          <div class="field">
+            <label>월 시드머니 적립 한도 <span class="field-sub">(선택)</span></label>
+            <div class="money-wrap" data-unit="원">
+              <input id="seedMonthlyAlloc" class="money-input" inputmode="numeric" placeholder="예: 0(무제한)" />
+            </div>
+            <div class="hint" data-hint-for="seedMonthlyAlloc"></div>
+          </div>
+        </div>
+        <div class="hint" style="margin-top:-4px;">한도를 비워두면(0) 그 달의 현금 적립액 전부를 우선순위 1번 목표에 먼저 넣고, 목표가 다 채워지면 남는 돈이 2번 목표로 넘어갑니다. 한도를 입력하면 그 금액까지만 채우고 나머지는 다음 목표(또는 자유 현금)로 넘어갑니다.</div>
+        <div class="hint alloc-summary" id="allocSummaryHint"></div>
+      </div>
+
+      <div class="section">
+        <h2>목표</h2>
+        <div class="field">
+          <label>비상금 목표</label>
+          <div class="money-wrap" data-unit="원">
+            <input id="emergencyGoal" class="money-input" inputmode="numeric" placeholder="예: 10,000,000" />
+          </div>
+          <div class="hint" data-hint-for="emergencyGoal"></div>
+        </div>
+        <div class="field">
+          <label>경매 / 사업 시드 목표</label>
+          <div class="money-wrap" data-unit="원">
+            <input id="seedGoal" class="money-input" inputmode="numeric" placeholder="예: 30,000,000" />
+          </div>
+          <div class="hint" data-hint-for="seedGoal"></div>
+        </div>
+        <div class="field" style="margin-top:16px;">
+          <label>경제적 자유 목표 <span class="field-sub">(25배 법칙 기준)</span></label>
+          <div class="money-wrap" data-unit="원">
+            <input id="freedomExpenseInput" class="money-input" inputmode="numeric" placeholder="예: 40,000,000 (나의 연간 생활비)" />
+          </div>
+          <div class="hint" data-hint-for="freedomExpenseInput"></div>
+          <button type="button" class="secondary" style="margin-top:6px;width:100%;" onclick="calcFreedomGoal()">자유 목표 계산하기</button>
+          <div class="insight" id="freedomResult" style="margin-top:8px;">연간 생활비를 입력하고 자유 목표 계산하기를 눌러보세요.</div>
+          <button type="button" class="apply-btn" id="freedomApplyBtn" style="display:none;margin-top:8px;" onclick="applyFreedomGoal()">
+            이 금액을 내 경제적 자유 목표로 설정하기
+          </button>
+          <button type="button" class="footer-history-btn" style="margin-top:6px;padding-left:0;" onclick="openFreedomModal()">📚 25배 법칙 참고 자료 / 용어 정리 보기</button>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button onclick="simulate()">계산하기</button>
+        <button class="secondary" onclick="clearAll()">초기화</button>
+      </div>
+    </aside>
+
+    <section>
+      <div class="results" id="resultSection">
+        <div class="result-card highlight clickable" onclick="focusFromCard('rpgSection','achDebt')">
+          <div class="label">부채 청산 예상</div>
+          <div class="value" id="debtFree">-</div>
+          <div class="sub">월 상환 기준</div>
+        </div>
+        <div class="result-card highlight clickable" onclick="focusFromCard('rpgSection','questEmergency')">
+          <div class="label">비상금 달성</div>
+          <div class="value" id="emergency">-</div>
+          <div class="sub">현금 자산 기준</div>
+        </div>
+        <div class="result-card highlight clickable" onclick="focusFromCard('rpgSection','questSeed')">
+          <div class="label">시드 목표 달성</div>
+          <div class="value" id="seed">-</div>
+          <div class="sub">현금 + 투자 - 부채 기준</div>
+        </div>
+        <div class="result-card highlight clickable" onclick="focusFromCard('chartSection')">
+          <div class="label">최종 순자산</div>
+          <div class="value" id="finalNet">-</div>
+          <div class="sub" id="finalAge">시뮬레이션 종료 시점</div>
+        </div>
+        <div class="result-card clickable" onclick="focusFromCard('chartSection')">
+          <div class="label">투자 원금</div>
+          <div class="value" id="finalPrincipal">-</div>
+          <div class="sub">초기 투자금 + 월급 비율 투자금</div>
+        </div>
+        <div class="result-card clickable" onclick="focusFromCard('chartSection')">
+          <div class="label">투자 수익</div>
+          <div class="value" id="finalProfit">-</div>
+          <div class="sub">평가액 - 원금</div>
+        </div>
+        <div class="result-card clickable" onclick="focusFromCard('chartSection')">
+          <div class="label">누적 투자 수익률</div>
+          <div class="value" id="finalReturn">-</div>
+          <div class="sub">원금 대비 수익률</div>
+        </div>
+      </div>
+
+      <!-- RPG 카드 -->
+      <div class="rpg-card" id="rpgSection">
+        <div class="rpg-head">
+          <h2>🎮 인생 경제 RPG 현황</h2>
+          <button type="button" class="freedom-btn" onclick="openFreedomModal()">📚 25배 법칙 참고 자료 보기</button>
+        </div>
+        <div class="freedom-goal-line" id="freedomGoalLine">
+          경제적 자유 목표 <strong id="freedomGoalValue">10억</strong>
+          <span id="freedomGoalNote">(25배 법칙 · 연간 생활비 4,000만원 가정)</span>
+        </div>
+        <div class="rpg-top">
+          <div class="level-badge" id="levelBadge">
+            <small>LV</small>
+            <span id="rpgLevel">0</span>
+          </div>
+          <div class="level-info">
+            <div class="tier-name" id="tierName">단계 미설정</div>
+            <div class="lv-title" id="rpgLevelTitle">자산 레벨을 계산하려면 시뮬레이션을 실행하세요</div>
+            <div class="lv-sub" id="rpgLevelSub">레벨은 1,000만원 순자산마다 1씩 오릅니다.</div>
+            <div class="xp-bar-row">
+              <span class="xp-bar-tick xp-bar-tick-start" id="rpgXpStartLabel">LV 0</span>
+              <div class="xp-bar"><div id="rpgXpFill" style="width:0%"></div></div>
+              <span class="xp-bar-tick xp-bar-tick-end" id="rpgXpNextLabel">다음 레벨</span>
+            </div>
+            <div class="tier-sub" id="tierProgressNote"></div>
+          </div>
+        </div>
+        <div class="tier-track" id="tierTrack"></div>
+        <div class="quest-grid">
+          <div class="quest-item" id="questEmergency">
+            <div class="qhead"><span class="qtitle">📦 퀘스트: 비상금 확보</span><span class="qbadge" id="questEmergencyBadge">대기</span></div>
+            <div class="quest-bar"><div id="questEmergencyFill" style="width:0%"></div></div>
+            <div class="quest-foot" id="questEmergencyFoot">비상금 목표를 입력하면 진행도가 표시됩니다.</div>
+          </div>
+          <div class="quest-item" id="achDebt">
+            <div class="qhead"><span class="qtitle">⚔️ 업적: 부채 청산</span><span class="qbadge" id="achDebtBadge">대기</span></div>
+            <div class="quest-bar"><div id="achDebtFill" style="width:0%"></div></div>
+            <div class="quest-foot" id="achDebtFoot">부채가 없으면 이미 달성 상태입니다.</div>
+          </div>
+          <div class="quest-item" id="questSeed">
+            <div class="qhead"><span class="qtitle">🌱 퀘스트: 시드머니 확보</span><span class="qbadge" id="questSeedBadge">대기</span></div>
+            <div class="quest-bar"><div id="questSeedFill" style="width:0%"></div></div>
+            <div class="quest-foot" id="questSeedFoot">시드 목표를 입력하면 진행도가 표시됩니다.</div>
+          </div>
+        </div>
+        <button type="button" class="ghost quest-more-btn" onclick="openQuestModal()">🏆 전체 퀘스트 & 업적 보기</button>
+      </div>
+
+      <!-- 영향도 분석 -->
+      <div class="impact-card" id="impactSection">
+        <h2>🔍 목표 달성 단축 영향도 분석</h2>
+        <div class="impact-list" id="impactList">
+          <div class="scenario-empty">계산하기를 누르면 변수별 영향도가 표시됩니다.</div>
+        </div>
+        <div class="insight" id="impactNote">
+          생활비, 부업 수입, 투자 비율을 각각 단독으로 조정했을 때 가장 가까운 목표(시드 → 비상금 → 부채 청산 → 경제적 자유 목표 순)의 달성 시점이 얼마나 당겨지는지 비교합니다.
+        </div>
+        <div class="impact-reverse">
+          <h3>🔄 목표를 더 빠르게 달성하려면?</h3>
+          <div class="impact-reverse-row">
+            <select id="reverseGoal">
+              <option value="auto">목표: 자동(가장 가까운 목표)</option>
+              <option value="freedom">목표: 경제적 자유 목표</option>
+              <option value="seed">목표: 시드머니</option>
+              <option value="emergency">목표: 비상금</option>
+              <option value="debt">목표: 부채 청산</option>
+            </select>
+            <input id="reverseMonths" type="number" min="1" placeholder="원하는 단축 기간(개월), 예: 6" />
+            <select id="reverseVar">
+              <option value="expense">생활비 줄이기</option>
+              <option value="sideIncome">부업 수입 늘리기</option>
+              <option value="investRate">투자 비율 늘리기</option>
+            </select>
+            <button type="button" onclick="calcReverseImpact()">다시 계산</button>
+          </div>
+          <div class="reverse-cap-note">탐색 한계: 생활비는 0원까지, 부업 수입은 현재보다 최대 +1억원까지, 투자 비율은 100%까지로 두고 계산합니다. (실제 한계가 아니라 계산을 끝내기 위한 상한선입니다.)</div>
+          <div class="insight" id="reverseResult">목표를 선택하고, 원하는 단축 기간과 조정할 변수를 선택하면 자동으로 계산됩니다(버튼은 없어도 됩니다). 경제적 자유 목표를 선택했는데 결과가 안 나온다면, 왼쪽 "현재 상태"의 시뮬레이션 기간을 목표 달성 예상 연수보다 길게 늘려보세요.</div>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <h2>복리 효과 분석</h2>
+        <div class="results" style="margin-bottom:0;">
+          <div class="result-card">
+            <div class="label">수익이 월 납입액 1개월분 돌파</div>
+            <div class="value" id="profitOneMonth">-</div>
+            <div class="sub">복리 체감 시작 구간</div>
+          </div>
+          <div class="result-card">
+            <div class="label">수익률 10% 돌파</div>
+            <div class="value" id="return10">-</div>
+            <div class="sub">누적 수익률 기준</div>
+          </div>
+          <div class="result-card">
+            <div class="label">수익률 30% 돌파</div>
+            <div class="value" id="return30">-</div>
+            <div class="sub">복리 가속 구간</div>
+          </div>
+          <div class="result-card">
+            <div class="label">수익이 원금의 50% 돌파</div>
+            <div class="value" id="profitHalfPrincipal">-</div>
+            <div class="sub">장기 투자 효과 구간</div>
+          </div>
+        </div>
+        <div class="insight" id="compoundTip">
+          입력값을 계산하면 복리 효과가 어느 시점부터 눈에 띄는지 표시됩니다.
+        </div>
+      </div>
+
+      <div class="chart-card" id="chartSection">
+        <h2>순자산 성장 그래프</h2>
+        <p class="chart-hint">💡 아래 범례(현금 · 투자 원금 · 투자 수익 등)를 클릭하면 해당 항목을 그래프에서 켜고 끌 수 있습니다.</p>
+        <div class="two-charts">
+          <div>
+            <div class="chart-wrap">
+              <canvas id="netWorthChart"></canvas>
+            </div>
+          </div>
+          <div>
+            <div class="chart-wrap small">
+              <canvas id="principalProfitChart"></canvas>
+            </div>
+            <div class="insight" id="donutInsight" style="margin-top:10px;">
+              투자 원금과 투자 수익의 비중입니다.<br />
+              시간이 지날수록 수익 비중이 커지는 것이 복리 효과의 핵심입니다.
+            </div>
+          </div>
+        </div>
+        <div class="insight" id="insight">
+          값을 입력하고 계산하면 변수 변화에 따른 목표 달성 시점을 확인할 수 있습니다.
+        </div>
+      </div>
+
+      <!-- 시나리오 저장 / 연봉 비교 -->
+      <div class="scenario-card" id="scenarioSection">
+        <h2>💾 시나리오 저장 & 비교</h2>
+        <div class="scenario-form">
+          <input id="scenarioName" placeholder="예: 부채 우선 상환형" />
+          <button onclick="saveScenario()">현재 입력값 저장</button>
+        </div>
+        <div class="scenario-list" id="scenarioList">
+          <div class="scenario-empty">아직 저장된 시나리오가 없습니다.</div>
+        </div>
+
+        <div class="salary-compare-wrap">
+          <div class="btn-row" style="margin-top:0;">
+            <button class="ghost" onclick="compareSalary()">연봉 상승 시나리오 비교 보기</button>
+          </div>
+          <div class="chart-wrap small" style="margin-top:14px; display:none;" id="salaryCompareWrap">
+            <canvas id="salaryCompareChart"></canvas>
+          </div>
+          <div class="insight" id="salaryCompareNote" style="display:none;"></div>
+        </div>
+      </div>
+
+      <div class="table-card" id="tableSection">
+        <h2>연도별 요약</h2>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>나이</th>
+                <th>현금</th>
+                <th>투자 원금</th>
+                <th>투자 수익</th>
+                <th>누적 수익률</th>
+                <th>투자 평가액</th>
+                <th>잔여 부채</th>
+                <th>순자산</th>
+                <th>레벨</th>
+              </tr>
+            </thead>
+            <tbody id="yearlyTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  입력값은 브라우저 안에서만 계산되며 서버로 저장되지 않습니다.<br />
+  시나리오 저장은 이 브라우저의 로컬 저장소에만 보관됩니다.
+  <div>마지막 업데이트: 2026-06-21 (v7.0)</div>
+  <button type="button" class="footer-history-btn" onclick="openHistoryModal()">업데이트 내역 보기</button>
+</footer>
+<div class="modal-overlay" id="freedomModalOverlay" onclick="closeFreedomModal(event)">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-head">
+      <h3>💡 경제적 자유, 얼마를 모아야 할까?</h3>
+      <button type="button" class="modal-close" onclick="closeFreedomModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="freedom-section">
+        <h4>💰 "25배의 법칙"이란?</h4>
+        <p>
+          연간 생활비의 25배를 모으면 경제적 자유(혹은 조기 은퇴, FIRE)에 도달할 수 있다는 개념입니다.<br />
+          예를 들어 연간 생활비가 <strong>4,000만원</strong>이면 <strong>10억원</strong>, <strong>6,000만원</strong>이면 <strong>15억원</strong>이 목표 금액이 됩니다.
+        </p>
+        <p>
+          이 금액을 S&P500처럼 연평균 약 7~10% 수익률을 내는 자산에 투자해두고 매년 그 25분의 1, 즉 약 4%만 인출해서 생활비로 쓰면 원금은 줄지 않고 오히려 계속 불어날 가능성이 높습니다.<br />
+          인출률(4%)이 평균 수익률보다 낮기 때문에 인플레이션을 방어하면서도 자산이 계속 성장하는 구조입니다.
+        </p>
+      </div>
+
+      <div class="freedom-source-box">
+        <div class="box-title">📚 참고 자료</div>
+        <p>
+          이 개념의 철학적 출발점은 1992년 조 도밍구즈·비키 로빈(Joe Dominguez & Vicki Robin)이 쓴 책
+          <strong>『Your Money or Your Life』</strong>입니다.<br />
+          돈과 삶의 관계를 다시 묻는 이 책이 훗날 FIRE 운동의 뿌리가 됐습니다.
+        </p>
+        <p>
+          "25배 = 4%"라는 구체적인 계산법이 대중에 널리 알려진 계기는 그랜트 사바티어(Grant Sabatier)의 책
+          <strong>『파이낸셜 프리덤(Financial Freedom)』</strong>에서 "FIRE 넘버"를 구하는 방법으로 소개된 것입니다.<br />
+          연간 지출을 25배 하는 것은 4%로 나누는 것과 수학적으로 같습니다.
+        </p>
+        <p>
+          이 4%라는 인출률 자체는 윌리엄 벤겐(William Bengen)이 1994년 발표한 연구("4% 룰")에서 처음 제시됐고,
+          1998년 트리니티 대학교(Trinity University) 교수진이 발표한 <strong>"트리니티 연구(Trinity Study)"</strong>가
+          이를 통계적으로 검증하면서 학술적으로 자리잡았습니다.<br />
+          이후 2011년 피트 어데니(Pete Adeney)가 시작한
+          블로그 <strong>"Mr. Money Mustache"</strong>가 이 개념을 대중에게 널리 퍼뜨렸습니다.
+        </p>
+        <p>
+          다만 벤겐의 원래 연구는 30년 은퇴 기간을 가정한 것이라, 더 일찍 은퇴해서 자금을 40~50년 이상 써야 한다면
+          4%보다 보수적인 3.5% 안팎의 인출률을 쓰는 것이 더 안전하다는 후속 논의도 있습니다.
+        </p>
+      </div>
+
+      <div class="freedom-term-box">
+        <div class="box-title">🔍 용어 정리: S&P500과 ETF는 같은 말이 아닙니다</div>
+        <p>
+          <strong>S&P500</strong>은 미국 대표 500개 기업의 주가를 추종하는 "지수(인덱스)" 자체이며,
+          지수는 직접 사고팔 수 있는 상품이 아니라 시장을 측정하는 벤치마크입니다.
+        </p>
+        <p>
+          실제로 투자할 수 있는 것은 이 지수를 그대로 따라가도록 설계된 <strong>"ETF(상장지수펀드)"</strong>이며,
+          VOO·SPY·IVV 같은 상품이 S&P500 지수를 담아 누구나 거래소에서 사고팔 수 있게 만든 형태입니다.<br />
+          즉 "S&P500에 투자한다"는 말은 보통 "S&P500을 추종하는 ETF를 산다"는 뜻입니다.
+        </p>
+      </div>
+
+      <p style="font-size:13px;color:var(--muted);">💡 계산기는 왼쪽 입력 패널의 "목표" 섹션으로 옮겨졌습니다. 이 창은 참고 자료와 용어 정리만 담고 있습니다.</p>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="questModalOverlay" onclick="closeQuestModal(event)">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-head">
+      <h3>🏆 전체 퀘스트 & 업적</h3>
+      <button type="button" class="modal-close" onclick="closeQuestModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <p class="quest-modal-note">
+        퀘스트(비상금 · 시드머니)와 업적(부채 청산 · 경제적 자유 단계)을 구분해서 보여줍니다.<br />
+        업적은 경제적 자유 목표 10% → 25% → 50% → 75% → 100% 단계 순서로 항상 같은 순서로 정렬됩니다.
+      </p>
+      <div id="questModalList">
+        <div class="scenario-empty">계산하기를 누르면 퀘스트/업적 현황이 표시됩니다.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="historyModalOverlay" onclick="closeHistoryModal(event)">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-head">
+      <h3>🗂 업데이트 내역</h3>
+      <button type="button" class="modal-close" onclick="closeHistoryModal()">✕</button>
+    </div>
+    <div class="history-tabs">
+      <button type="button" class="history-tab active" id="historyTabUser" onclick="switchHistoryTab('user')">사용자용</button>
+      <button type="button" class="history-tab" id="historyTabDev" onclick="switchHistoryTab('dev')">제작자용</button>
+    </div>
+    <div class="modal-body" id="historyUserView">
+      <div class="history-item">
+        <div class="history-top">
+          <span class="history-version">v7.1</span>
+          <span class="history-date">2026-06-21</span>
+        </div>
+        <p class="history-desc">🏦 현금 자산(자유 현금/비상금/시드머니)에 CMA·파킹통장류 연 이율 적용 옵션 추가, 시나리오 저장 목록에 저장 시각·최신 배지 표시, 부업 수입 탐색 한계 상향 및 상시 노출, 역산 결과에 단일 변수/조합 모두 "적용하기" 버튼 추가, 경제적 자유 가치관 안내문 정리</p>
+      </div>
+      <div class="history-item">
+        <div class="history-top">
+          <span class="history-version">v7.0</span>
+          <span class="history-date">2026-06-21</span>
+        </div>
+        <p class="history-desc">💰 현금 자산 비중 직접 설정 및 비상금/시드머니 우선순위 배분, 투자 포트폴리오 다중 항목 설정, 물가상승률 참고 박스, 영향도 분석 역산 계산기, 결과 카드 클릭 시 관련 섹션 강조, 성장 그래프 목표선 표시</p>
+      </div>
+      <div class="history-item">
+        <div class="history-top">
+          <span class="history-version">v6.4</span>
+          <span class="history-date">2026-06-20</span>
+        </div>
+        <p class="history-desc">📖 전체 문장 단위 줄바꿈 정리, 경제적 자유 모달 3단 구성 개편, 참고 자료 보강, 제작 의도 취준 버전 교체</p>
+      </div>
+      <div class="history-item">
+        <div class="history-top">
+          <span class="history-version">v6.3</span>
+          <span class="history-date">2026-06-20</span>
+        </div>
+        <p class="history-desc">🏆 레벨 단위 1,000만원으로 환원, 경제적 자유 업적 5단계 세분화, 모달에 참고 도서·ETF 설명 추가</p>
+      </div>
+      <div class="history-item">
+        <div class="history-top">
+          <span class="history-version">v6.2</span>
+          <span class="history-date">2026-06-20</span>
+        </div>
+        <p class="history-desc">📊 입력란에 단위 표기, 연도별 요약 표에 레벨 칼럼 추가, 업데이트 내역 모달 신설</p>
+      </div>
+      <div class="history-item">
+        <div class="history-top">
+          <span class="history-version">v6.1</span>
+          <span class="history-date">2026-06-20</span>
+        </div>
+        <p class="history-desc">🎮 레벨 세분화, 경제적 자유 6단계 진화 트랙, 경제적 자유 계산기 모달, 한글 줄바꿈 버그 수정, 퀵네비 추가</p>
+      </div>
+      <div class="history-item">
+        <div class="history-top">
+          <span class="history-version">v6 이전</span>
+          <span class="history-date">~2026-06</span>
+        </div>
+        <p class="history-desc">🧮 계산 엔진 분리, 영향도 분석, 투자 원금/수익 도넛 차트, 시나리오 저장, 인생 경제 RPG 시스템 등 핵심 기능 누적</p>
+      </div>
+    </div>
+    <div class="modal-body" id="historyDevView" style="display:none">
+      <div class="history-item">
+        <div class="history-top">
+          <span class="history-version">v7.1</span>
+          <span class="history-date">2026-06-21</span>
+        </div>
+        <p class="history-desc">
+          현금 자산(자유 현금/비상금/시드머니 적립액 전체)에 적용할 연 이율 입력(cashInterestRate)을 추가. 매달 investAmount 처리 이후 복리로 적용되며, 비워두면 0%로 기존 동작과 동일.<br />
+          실시간으로 현재 CMA/파킹통장 금리를 자동 조회해 채우는 기능은 두지 않음 — 정적 단일 HTML이라 외부 API 연동/백엔드가 없고, 은행별 금리도 상시 변동·우대조건이 달라 자동화가 부정확할 수 있어 사용자가 가입 시점의 실제 고시 금리를 직접 입력하는 방식으로 설계.<br />
+          시나리오 저장 목록을 저장 시각(id 기준) 내림차순으로 정렬하고 "최신" 배지를 표시해 동일 이름 시나리오 구분이 가능하게 함.<br />
+          부업 수입 역산 탐색 상한을 월 1,000만원에서 1억원으로 상향(계산용 상한일 뿐 실제 한계 의미 아님)하고, 역산 섹션에 탐색 한계값(생활비 0원/부업 +1억/투자비율 100%)을 상시 노출하는 안내문 추가.<br />
+          역산 결과가 단일 변수 조정만으로 충족된 경우에도 "이 변경 적용하기" 버튼을 추가(lastReverseSingle), 기존 3변수 조합 결과의 "이 조합 적용하기"와 동일한 UX로 왼쪽 입력 패널에 즉시 반영.<br />
+          "경제적 자유" 가치관 안내문을 제작 의도 카드 안에 짧게 유지하고, 중복 설명이던 별도 모달/버튼은 제거해 정리.
+        </p>
+      </div>
+      <div class="history-item">
+        <div class="history-top">
+          <span class="history-version">v7.0</span>
+          <span class="history-date">2026-06-21</span>
+        </div>
+        <p class="history-desc">
+          부채를 다 갚으면 그 달부터 상환에 쓰이던 돈이 자동으로 투자/현금 배분 로직에 합류하도록 처리(별도 토글 없이 surplus 흐름 구조 자체로 구현).<br />
+          "월급 대비 현금 적립 비율" 입력을 추가해 현금도 투자처럼 목표 비율을 직접 설정할 수 있게 함. 비워두면 기존처럼 잔여 surplus가 전부 현금으로 쌓이는 방식이 그대로 유지됨(하위 호환).<br />
+          비상금/시드머니에 각각 우선순위와 월 적립 한도를 설정하면 현금 적립액이 두 목표에 순서대로 배분되고, 각 목표의 달성 여부도 전용 적립액(emergencyFund/seedFund) 기준으로 더 정확하게 판정됨.<br />
+          투자를 단일 수익률 입력에서 이름·비중·수익률을 가진 여러 항목으로 구성하는 포트폴리오 빌더로 교체(가중평균 수익률을 계산해 기존 계산 엔진에 그대로 전달, 엔진 자체는 변경 없음).<br />
+          연간 물가상승률 참고 입력을 추가해 연봉 상승률과 비교한 실질 임금 상승률을 안내(계산 로직에는 반영하지 않는 정보성 박스로 한정).<br />
+          영향도 분석에 "원하는 단축 기간을 입력하면 어떤 변수를 얼마나 조정해야 하는지"를 역으로 계산해주는 도구를 추가(이분 탐색 방식).<br />
+          결과 카드를 클릭하면 관련 섹션(RPG 카드의 해당 퀘스트, 또는 성장 그래프)으로 스크롤 이동하며 짧게 강조 효과가 나타남.<br />
+          순자산 성장 그래프에 경제적 자유/비상금/시드머니 목표선을 점선으로 추가(기존 범례 클릭 토글로 켜고 끌 수 있음).
+        </p>
+        <div class="history-why">
+          왜 현금 비중을 "직접 설정"이 아니라 "선택 입력 + 기존 동작 유지"로 만들었나: 이미 저장된 시나리오와 기존 사용 흐름을 깨지 않기 위해, 값을 비워두면 과거와 똑같이 동작하도록 이중 모드로 설계함.<br />
+          왜 비상금/시드머니를 전용 적립액으로 분리했나: 우선순위와 월 한도를 의미 있게 만들려면 "현금 총액"이 아니라 "그 목표를 위해 실제로 떼어둔 돈"을 기준으로 달성 여부를 판단해야 함.<br />
+          왜 포트폴리오 항목을 입력할 때마다 전체를 다시 그리지 않았나: 매 키 입력마다 목록 전체를 다시 그리면 입력 중 포커스가 풀리는 문제가 있어, 값 갱신은 데이터만 바꾸고 목록 추가/삭제 때만 다시 그리도록 분리함.<br />
+          왜 포트폴리오 변동성을 자동으로 모델링하지 않았나: 사용자가 "유저가 직접 설정하는 정도로만" 하자고 결정해, 비중×수익률의 가중평균만 계산하고 상관관계나 변동성 시뮬레이션은 추가하지 않음.<br />
+          왜 물가상승률을 계산에 반영하지 않았나: 사용자가 "통찰은 주면서 시뮬레이션 로직은 안 건드리는" 절충안을 선택해, 정보 제공용 박스로만 구현함.<br />
+          왜 목표선을 별도 차트 라이브러리 없이 구현했나: Chart.js 데이터셋으로 평평한 점선을 그리면 추가 플러그인 의존성 없이 범례 토글까지 자연스럽게 따라옴.
+        </div>
+      </div>
+      <div class="history-item">
+        <div class="history-top">
+          <span class="history-version">v6.4</span>
+          <span class="history-date">2026-06-20</span>
+        </div>
+        <p class="history-desc">
+          헤더 설명문과 안내 박스 텍스트를 문장 단위로 줄바꿈해 가독성을 높임.<br />
+          경제적 자유 모달 내용을 "25배의 법칙" / "참고 자료" / "용어 정리" 3개 구역으로 나누고
+          제목·소제목·볼드·색상 구분을 적용.<br />
+          참고 자료에 『Your Money or Your Life』(1992),
+          트리니티 연구(Trinity Study, 1998), Mr. Money Mustache 블로그(2011)를 추가 조사해 보강.<br />
+          제작 의도를 게임 시스템 기획 관점을 강조하는 취준 버전으로 교체하고, 헤더·안내 박스·모달·풋터·업데이트
+          내역 등 사이트 전반의 멀티 문장 텍스트를 문장 단위 줄바꿈으로 전수 정리.
+        </p>
+        <div class="history-why">
+          왜 문장 단위로 끊었나: 한 문단에 여러 문장이 이어지면 스캔하며 읽기 어렵다는 피드백.<br />
+          의미 단위가 끝나는 문장 경계에서만 끊었기 때문에 화면이 좁아져도 문장 중간이 끊기는 문제는 생기지 않음
+          (문장 안에서는 자동 줄바꿈 유지).<br />
+          왜 모달을 재구성했나: 기존엔 안내문 3개가 같은 형태로 나열돼 "법칙 설명"과 "근거 자료"가 잘 구분되지 않았음.<br />
+          제목 박스(법칙) / 주황색 박스(자료) / 보라색 박스(용어)로 색을 나눠 한눈에 구역을 구분할 수 있게 함.<br />
+          왜 자료를 추가했나: 사용자가 "근거가 직접 조사한 게 맞는지" 물어봐서 다시 웹 검색으로 검증했고, 사바티어의 책보다
+          앞선 FIRE 운동의 원류(1992년 책)와 4% 룰을 학술적으로 뒷받침하는 1998년 트리니티 연구, 대중화 시점(2011년 블로그)을
+          함께 보여주면 "근거"가 한 사람의 주장이 아니라 여러 출처가 쌓인 흐름이라는 걸 더 잘 전달할 수 있다고 판단함.<br />
+          왜 제작 의도를 바꿨나: 취업 준비가 우선 목표이고 본인 자산 성장에도 도움이 되는 시점이라, 게임 기획자 관점이
+          드러나는 버전을 먼저 노출하는 게 맞다고 판단함.
+        </div>
+      </div>
+      <div class="history-item">
+        <div class="history-top">
+          <span class="history-version">v6.3</span>
+          <span class="history-date">2026-06-20</span>
+        </div>
+        <p class="history-desc">
+          레벨 단위를 100만원에서 1,000만원으로 환원(레벨 100 = 경제적 자유 목표 10억과 정확히 일치).<br />
+          경제적 자유 단계(10/25/50/75/100%)를 업적으로 세분화하고 "전체 퀘스트 & 업적 보기" 모달 신설.<br />
+          경제적 자유 모달에 『파이낸셜 프리덤』 책과 4% 룰 출처, S&P500과 ETF의 차이 설명 추가.<br />
+          연간 생활비 입력에도 만원 단위 힌트 추가.<br />
+          헤더에 타이틀/부제/기획자 표기와 제작 의도 카드 추가.
+        </p>
+        <div class="history-why">
+          왜 레벨 단위를 되돌렸나: 100만원 단위는 레벨 100이 목표 10억과 안 맞아떨어져서 레벨이 곧 "목표 대비 진행률"로
+          읽히지 않는 문제가 있었음.<br />
+          1,000만원 단위면 레벨 100 = 경제적 자유 목표가 되어 레벨 자체가 의미를 가짐.<br />
+          왜 업적을 추가했나: 기존 퀘스트 3개만으로는 목표 달성 이후(또는 도중) 더 볼 게 없어서 게임적 재미가 약했음.<br />
+          경제적 자유까지의 여정을 5단계로 쪼개 업적화하면 항상 다음 목표가 보이고, 대표 카드는 그대로 둬서
+          화면 정보량은 늘리지 않으면서 원하는 사람만 "전체보기"로 더 깊이 볼 수 있게 함.
+        </div>
+      </div>
+      <div class="history-item">
+        <div class="history-top">
+          <span class="history-version">v6.2</span>
+          <span class="history-date">2026-06-20</span>
+        </div>
+        <p class="history-desc">
+          입력란 예시값에 단위(세, 년, 원, %)를 표기.<br />
+          연도별 요약 표에 레벨 칼럼을 추가해 시간이 지나며 레벨이 오르는 흐름을 표에서 확인할 수 있게 함.<br />
+          업데이트 내역 모달 신설.
+        </p>
+        <div class="history-why">
+          왜: 예시 입력값만 보고 단위를 헷갈릴 수 있다는 피드백, 그리고 레벨 세분화의 장점은
+          "끝 결과 숫자"가 아니라 "연도별로 쌓여가는 과정"에서 체감된다는 판단에 따른 결정.
+        </div>
+      </div>
+      <div class="history-item">
+        <div class="history-top">
+          <span class="history-version">v6.1</span>
+          <span class="history-date">2026-06-20</span>
+        </div>
+        <p class="history-desc">
+          레벨 단위를 1,000만원에서 100만원으로 세분화.<br />
+          경제적 자유 목표(기본 10억원, 25배의 법칙 기준) 도달률에 따른 6단계 진화/전직 트랙 추가.<br />
+          "경제적 자유, 얼마를 모아야 할까?" 설명 + 계산기 모달 추가.<br />
+          한글 줄바꿈이 단어 중간에서 끊기는 문제 수정.<br />
+          섹션 바로가기(퀵네비) 추가.
+        </p>
+        <div class="history-why">
+          왜 6단계인가: 경제적 자유 목표 진행률을 10% / 25% / 50% / 75% / 100% / 100% 이후 구간으로 나눔.<br />
+          25·50·75·100은 누구나 바로 감이 오는 사분기 단위 마일스톤이고, 그 앞에 10% 구간을 별도로 둔 이유는
+          시작 직후 첫 변화가 너무 늦게 오면 동기부여가 떨어지기 때문.<br />
+          목표 달성 이후도 별도 단계로 분리해 "달성 이후"에도 의미가 남도록 설계함.
+        </div>
+      </div>
+      <div class="history-item">
+        <div class="history-top">
+          <span class="history-version">v6 이전</span>
+          <span class="history-date">~2026-06</span>
+        </div>
+        <p class="history-desc">
+          입력/계산/렌더링 로직 분리, 목표 달성 단축 영향도 분석, 투자 원금 vs 수익 도넛 차트,
+          시나리오 저장 및 연봉 성장 비교, 인생 경제 RPG(레벨·퀘스트·업적), ETF 프리셋 등 누적 기능.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   1. 순수 계산 엔진 (DOM에 의존하지 않음)
+   ========================================================= */
+function runSimulation(inputs) {
+  const {
+    currentAge, years,
+    cash: cash0, investment: investment0,
+    salary: salary0, sideIncome, expense, salaryGrowth,
+    debt: debt0, debtRate, debtPayment,
+    returnRate, monthlyInvestRate,
+    emergencyGoal, seedGoal, freedomGoal,
+    cashAllocationRate, cashInterestRate, savingsPriority,
+    emergencyMonthlyAlloc, seedMonthlyAlloc
+  } = inputs;
+
+  const totalMonths = Math.max(1, Math.round(years * 12));
+
+  // 현금 자산은 항상 "자유 현금(freeCash) + 비상금 적립(emergencyFund) + 시드머니 적립(seedFund)"의 합으로 취급한다.
+  // cashAllocationRate를 설정하지 않은 경우(레거시 모드)에는 emergencyFund/seedFund가 0으로 유지되고
+  // 모든 잔여 surplus가 freeCash로만 흘러가, 기존(B2 이전) 동작과 완전히 동일하게 작동한다.
+  let freeCash = cash0;
+  let emergencyFund = 0;
+  let seedFund = 0;
+  let invest = investment0;
+  let investmentPrincipal = investment0;
+  let salary = salary0;
+  let debt = debt0;
+
+  const debtRateMonthly = debtRate / 100 / 12;
+  const returnMonthly = Math.pow(1 + returnRate / 100, 1 / 12) - 1;
+  const monthlyInvestRateFrac = monthlyInvestRate / 100;
+  const salaryGrowthFrac = salaryGrowth / 100;
+  const cashAllocationRateFrac = (cashAllocationRate || 0) / 100;
+  const useExplicitCashAlloc = cashAllocationRateFrac > 0;
+  const cashReturnMonthly = Math.pow(1 + (cashInterestRate || 0) / 100, 1 / 12) - 1;
+  const priorityOrder = savingsPriority === "seed_first" ? ["seed", "emergency"] : ["emergency", "seed"];
+
+  const totalCash = () => freeCash + emergencyFund + seedFund;
+
+  let debtFreeMonth = debt <= 0 ? 0 : null;
+  let emergencyMonth = emergencyGoal > 0 && (useExplicitCashAlloc ? emergencyFund : totalCash()) >= emergencyGoal ? 0 : null;
+  let seedMonth = seedGoal > 0 && (useExplicitCashAlloc ? seedFund : (totalCash() + invest - debt)) >= seedGoal ? 0 : null;
+  let freedomGoalMonth = freedomGoal > 0 && (totalCash() + invest - debt) >= freedomGoal ? 0 : null;
+  let profitOneMonth = null;
+  let return10Month = null;
+  let return30Month = null;
+  let profitHalfPrincipalMonth = null;
+
+  const yearly = [];
+
+  for (let m = 1; m <= totalMonths; m++) {
+    if (m > 1 && (m - 1) % 12 === 0) {
+      salary *= (1 + salaryGrowthFrac);
+    }
+
+    const monthlyIncome = salary + sideIncome;
+    let surplus = monthlyIncome - expense;
+
+    if (surplus < 0) {
+      debt += Math.abs(surplus);
+      surplus = 0;
+    }
+
+    if (debt > 0) {
+      debt *= (1 + debtRateMonthly);
+      const payment = Math.min(debt, debtPayment, surplus);
+      debt -= payment;
+      surplus -= payment;
+
+      if (debt <= 1 && debtFreeMonth === null) {
+        debt = 0;
+        debtFreeMonth = m;
+      }
+    }
+    // 부채를 다 갚으면 그 이후 매달 이 if문이 surplus를 더 줄이지 않으므로,
+    // 상환에 쓰이던 돈이 자동으로 아래 투자/현금 배분 로직에 합류한다 (자동 재배분).
+
+    const targetMonthlyInvest = salary * monthlyInvestRateFrac;
+    const investAmount = Math.min(targetMonthlyInvest, surplus);
+    invest += investAmount;
+    investmentPrincipal += investAmount;
+    surplus -= investAmount;
+
+    if (useExplicitCashAlloc) {
+      const cashTarget = salary * cashAllocationRateFrac;
+      let cashSaving = Math.min(cashTarget, surplus);
+      surplus -= cashSaving;
+
+      for (const target of priorityOrder) {
+        if (cashSaving <= 0) break;
+        if (target === "emergency" && emergencyGoal > 0 && emergencyFund < emergencyGoal) {
+          const cap = emergencyMonthlyAlloc > 0 ? Math.min(emergencyMonthlyAlloc, cashSaving) : cashSaving;
+          const put = Math.min(cap, emergencyGoal - emergencyFund);
+          emergencyFund += put;
+          cashSaving -= put;
+        } else if (target === "seed" && seedGoal > 0 && seedFund < seedGoal) {
+          const cap = seedMonthlyAlloc > 0 ? Math.min(seedMonthlyAlloc, cashSaving) : cashSaving;
+          const put = Math.min(cap, seedGoal - seedFund);
+          seedFund += put;
+          cashSaving -= put;
+        }
+      }
+      freeCash += cashSaving; // 목표를 다 채우고 남은 돈(또는 목표 미설정 시 전부)은 자유 현금으로
+    }
+
+    freeCash += surplus; // 목표 배분 대상이 아니었던 잔여 surplus는 항상 자유 현금으로
+
+    // 현금 자산(자유 현금/비상금/시드머니)에도 CMA·파킹통장류의 이율을 매달 복리로 적용한다.
+    // 입력하지 않으면 cashInterestRate가 0이라 기존(이자 없음) 동작과 동일하다.
+    if (cashReturnMonthly > 0) {
+      freeCash *= (1 + cashReturnMonthly);
+      emergencyFund *= (1 + cashReturnMonthly);
+      seedFund *= (1 + cashReturnMonthly);
+    }
+
+    invest *= (1 + returnMonthly);
+
+    const cash = totalCash();
+    const investmentProfit = invest - investmentPrincipal;
+    const investmentReturnPct = investmentPrincipal > 0 ? (investmentProfit / investmentPrincipal) * 100 : 0;
+    const net = cash + invest - debt;
+
+    const currentTargetMonthlyInvest = salary * monthlyInvestRateFrac;
+
+    if (profitOneMonth === null && currentTargetMonthlyInvest > 0 && investmentProfit >= currentTargetMonthlyInvest) profitOneMonth = m;
+    if (return10Month === null && investmentReturnPct >= 10) return10Month = m;
+    if (return30Month === null && investmentReturnPct >= 30) return30Month = m;
+    if (profitHalfPrincipalMonth === null && investmentPrincipal > 0 && investmentProfit >= investmentPrincipal * 0.5) profitHalfPrincipalMonth = m;
+
+    if (emergencyGoal > 0 && emergencyMonth === null) {
+      const emergencyProgress = useExplicitCashAlloc ? emergencyFund : cash;
+      if (emergencyProgress >= emergencyGoal) emergencyMonth = m;
+    }
+    if (seedGoal > 0 && seedMonth === null) {
+      const seedProgress = useExplicitCashAlloc ? seedFund : net;
+      if (seedProgress >= seedGoal) seedMonth = m;
+    }
+    if (freedomGoal > 0 && freedomGoalMonth === null && net >= freedomGoal) {
+      freedomGoalMonth = m;
+    }
+
+    if (m % 12 === 0 || m === totalMonths) {
+      yearly.push({
+        month: m,
+        age: currentAge + Math.floor(m / 12),
+        cash,
+        freeCash,
+        emergencyFund,
+        seedFund,
+        investmentPrincipal,
+        investmentProfit,
+        investmentReturnPct,
+        invest,
+        debt,
+        net
+      });
+    }
+  }
+
+  return {
+    inputs,
+    yearly,
+    final: yearly[yearly.length - 1],
+    debtFreeMonth,
+    emergencyMonth,
+    seedMonth,
+    freedomGoalMonth,
+    profitOneMonth,
+    return10Month,
+    return30Month,
+    profitHalfPrincipalMonth
+  };
+}
+
+/* =========================================================
+   2. DOM 입력 파싱 / 포맷 유틸
+   ========================================================= */
+let chart;
+let donutChart;
+let salaryChart;
+
+const moneyIds = [
+  "cash", "investment", "salary", "sideIncome", "fixedCost", "livingCost",
+  "debt", "debtPayment", "emergencyGoal", "seedGoal", "freedomExpenseInput",
+  "emergencyMonthlyAlloc", "seedMonthlyAlloc"
+];
+
+const won = (n) => Math.round(n).toLocaleString("ko-KR") + "원";
+
+const shortWon = (n) => {
+  n = Math.round(n);
+  if (Math.abs(n) >= 100000000) return (n / 100000000).toFixed(1).replace(".0", "") + "억";
+  if (Math.abs(n) >= 10000) return Math.round(n / 10000).toLocaleString("ko-KR") + "만";
+  return n.toLocaleString("ko-KR");
+};
+
+// 투자 포트폴리오: 이름/비중(%)/연평균 수익률(%)을 가진 항목들의 배열.
+// 시뮬레이션 엔진(runSimulation)은 그대로 단일 returnRate만 받으므로,
+// 여기서 비중 가중평균을 계산해 엔진에는 단일 값으로 전달한다 (엔진 변경 없이 다중 항목 지원).
+let portfolio = [{ name: "투자 1", allocation: 100, returnRate: 7 }];
+
+function getEffectiveReturnRate() {
+  const totalAlloc = portfolio.reduce((s, p) => s + Number(p.allocation || 0), 0);
+  if (totalAlloc <= 0) return 0;
+  return portfolio.reduce((s, p) => s + Number(p.allocation || 0) * Number(p.returnRate || 0), 0) / totalAlloc;
+}
+
+// 항목마다 적용할 수 있는 빠른 프리셋. 일반적인 가정치이며 실제 수익률은 상품·시기마다 달라질 수 있다.
+const PORTFOLIO_PRESETS = [
+  { value: "", label: "프리셋 선택" },
+  { value: "10", label: "QQQ 가정 10%" },
+  { value: "9", label: "VOO 가정 9%" },
+  { value: "8", label: "VTI 가정 8%" },
+  { value: "7", label: "S&P500 가정 7%" },
+  { value: "5", label: "배당 ETF 가정 5%" },
+  { value: "4", label: "SCHD 가정 4%" },
+  { value: "4b", label: "채권(안전자산) 가정 4%", rate: 4 },
+  { value: "3", label: "현금성 자산 가정 3%" },
+  { value: "custom", label: "직접 입력" }
+];
+
+function renderPortfolioInputs() {
+  document.getElementById("portfolioList").innerHTML = portfolio.map((p, i) => `
+    <div class="portfolio-item">
+      <div class="portfolio-row">
+        <input type="text" class="portfolio-name" value="${p.name}" placeholder="예: 주식 ETF" oninput="updatePortfolioField(${i},'name',this.value)" />
+        <select class="portfolio-preset" onchange="applyPortfolioPreset(${i}, this.value)">
+          ${PORTFOLIO_PRESETS.map(opt => `<option value="${opt.value}">${opt.label}</option>`).join("")}
+        </select>
+        ${portfolio.length > 1 ? `<button type="button" class="secondary" onclick="removePortfolioItem(${i})">✕</button>` : ""}
+      </div>
+      <div class="portfolio-row">
+        <input type="number" class="portfolio-alloc" value="${p.allocation}" min="0" max="100" step="1" oninput="updatePortfolioField(${i},'allocation',this.value)" /><span class="punit">%비중</span>
+        <input type="number" class="portfolio-return" value="${p.returnRate}" min="-50" max="50" step="0.1" oninput="updatePortfolioField(${i},'returnRate',this.value)" /><span class="punit">%수익률</span>
+      </div>
+    </div>
+  `).join("");
+  updatePortfolioSummaryHint();
+}
+
+// 입력 한 글자마다 목록 전체를 다시 그리면 입력 포커스가 풀리는 문제가 있어,
+// 값 갱신은 데이터만 바꾸고 요약 힌트만 갱신한다 (목록 재구성은 추가/삭제 시에만 발생).
+function updatePortfolioField(i, field, value) {
+  portfolio[i][field] = field === "name" ? value : Number(value);
+  updatePortfolioSummaryHint();
+}
+
+// 프리셋 선택은 행이 자주 바뀌는 동작이 아니라(추가/삭제처럼 드문 변경), 전체 재구성으로도 포커스 문제가 없다.
+function applyPortfolioPreset(i, value) {
+  if (!value || value === "custom") return;
+  const preset = PORTFOLIO_PRESETS.find(p => p.value === value);
+  if (!preset) return;
+  portfolio[i].returnRate = preset.rate ?? Number(value);
+  // 이름이 아직 기본값("투자 N")일 때만 프리셋 이름으로 같이 채워준다 (사용자가 직접 적은 이름은 덮어쓰지 않음).
+  if (!portfolio[i].name || /^투자 \d+$/.test(portfolio[i].name)) {
+    portfolio[i].name = preset.label.replace(/\s*가정.*$/, "");
+  }
+  renderPortfolioInputs();
+}
+
+function updatePortfolioSummaryHint() {
+  const totalAlloc = portfolio.reduce((s, p) => s + Number(p.allocation || 0), 0);
+  const weighted = getEffectiveReturnRate();
+  const hint = document.getElementById("portfolioSummaryHint");
+  if (!hint) return;
+  hint.textContent = `비중 합계 ${totalAlloc.toFixed(0)}% (100%가 아니어도 비중에 맞춰 자동 정규화됩니다) · 가중평균 수익률 ${weighted.toFixed(2)}%`;
+}
+
+function addPortfolioItem() {
+  portfolio.push({ name: `투자 ${portfolio.length + 1}`, allocation: 0, returnRate: 5 });
+  renderPortfolioInputs();
+}
+
+function removePortfolioItem(i) {
+  if (portfolio.length <= 1) return;
+  portfolio.splice(i, 1);
+  renderPortfolioInputs();
+}
+
+let manWonMode = false;
+
+function toggleManWonMode(checked) {
+  // 모드를 바꾸기 전, 현재 화면에 보이는 숫자를 "이전 모드" 기준으로 실제 원화 값으로 환산해둔다.
+  const realValues = {};
+  moneyIds.forEach(id => { realValues[id] = getMoney(id); });
+  manWonMode = checked;
+  // 새 모드 기준으로 같은 실제 값을 다시 그려준다 (값 자체는 변하지 않고, 표시 단위만 바뀜).
+  moneyIds.forEach(id => setMoneyValue(id, realValues[id]));
+  // 입력칸 안에 항상 보이는 단위 표시(원/만원)도 모드에 맞춰 갱신한다.
+  document.querySelectorAll(".money-wrap").forEach(w => w.setAttribute("data-unit", checked ? "만원" : "원"));
+}
+
+function setMoneyValue(id, realValue) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (!realValue) { el.value = ""; updateHint(id); return; }
+  const displayValue = manWonMode ? Math.round(realValue / 10000) : Math.round(realValue);
+  el.value = displayValue.toLocaleString("ko-KR");
+  updateHint(id);
+}
+
+const getMoney = (id) => {
+  const raw = document.getElementById(id).value.replace(/,/g, "");
+  const n = Number(raw || 0);
+  return manWonMode ? n * 10000 : n;
+};
+
+const getNumber = (id) => Number(document.getElementById(id).value || 0);
+
+function readInputs() {
+  const fixedCost = getMoney("fixedCost");
+  const livingCost = getMoney("livingCost");
+  return {
+    currentAge: getNumber("age") || 30,
+    years: getNumber("years") || 10,
+    cash: getMoney("cash"),
+    investment: getMoney("investment"),
+    salary: getMoney("salary"),
+    sideIncome: getMoney("sideIncome"),
+    fixedCost,
+    livingCost,
+    expense: fixedCost + livingCost,
+    salaryGrowth: getNumber("salaryGrowth"),
+    debt: getMoney("debt"),
+    debtRate: getNumber("debtRate"),
+    debtPayment: getMoney("debtPayment"),
+    returnRate: getEffectiveReturnRate(),
+    portfolio: portfolio.map(p => ({ ...p })),
+    monthlyInvestRate: getNumber("monthlyInvestRate"),
+    emergencyGoal: getMoney("emergencyGoal"),
+    seedGoal: getMoney("seedGoal"),
+    cashAllocationRate: getNumber("cashAllocationRate"),
+    cashInterestRate: getNumber("cashInterestRate"),
+    savingsPriority: document.getElementById("savingsPriority").value,
+    emergencyMonthlyAlloc: getMoney("emergencyMonthlyAlloc"),
+    seedMonthlyAlloc: getMoney("seedMonthlyAlloc"),
+    inflationRateRef: getNumber("inflationRateRef"),
+    freedomGoal: FREEDOM_GOAL
+  };
+}
+
+function applyInputs(inputs) {
+  document.getElementById("age").value = inputs.currentAge ?? "";
+  document.getElementById("years").value = inputs.years ?? "";
+  setMoneyValue("cash", inputs.cash);
+  setMoneyValue("investment", inputs.investment);
+  setMoneyValue("salary", inputs.salary);
+  setMoneyValue("sideIncome", inputs.sideIncome);
+  // 구버전 시나리오 호환: fixedCost/livingCost가 없고 expense만 있으면 생활비 칸으로 전액 이전
+  const fc = inputs.fixedCost ?? 0;
+  const lc = inputs.livingCost ?? (inputs.fixedCost === undefined && inputs.expense ? inputs.expense : 0);
+  setMoneyValue("fixedCost", fc);
+  setMoneyValue("livingCost", lc);
+  document.getElementById("salaryGrowth").value = inputs.salaryGrowth ?? "";
+  document.getElementById("inflationRateRef").value = inputs.inflationRateRef ?? "";
+  setMoneyValue("debt", inputs.debt);
+  document.getElementById("debtRate").value = inputs.debtRate ?? "";
+  setMoneyValue("debtPayment", inputs.debtPayment);
+  // 구버전 시나리오 호환: portfolio 배열이 없으면 기존 단일 returnRate로 항목 1개를 구성
+  if (Array.isArray(inputs.portfolio) && inputs.portfolio.length > 0) {
+    portfolio = inputs.portfolio.map(p => ({ ...p }));
+  } else {
+    portfolio = [{ name: "투자 1", allocation: 100, returnRate: inputs.returnRate ?? 7 }];
+  }
+  renderPortfolioInputs();
+  document.getElementById("monthlyInvestRate").value = inputs.monthlyInvestRate ?? "";
+  setMoneyValue("emergencyGoal", inputs.emergencyGoal);
+  setMoneyValue("seedGoal", inputs.seedGoal);
+  document.getElementById("cashAllocationRate").value = inputs.cashAllocationRate ?? "";
+  document.getElementById("cashInterestRate").value = inputs.cashInterestRate ?? "";
+  document.getElementById("savingsPriority").value = inputs.savingsPriority ?? "emergency_first";
+  setMoneyValue("emergencyMonthlyAlloc", inputs.emergencyMonthlyAlloc ?? 0);
+  setMoneyValue("seedMonthlyAlloc", inputs.seedMonthlyAlloc ?? 0);
+
+  moneyIds.forEach(updateHint);
+  updateMonthlyInvestHint();
+  updateInflationInsight();
+  updateAllocSummaryHint();
+}
+
+function formatMoneyInput(input) {
+  const raw = input.value.replace(/[^0-9]/g, "");
+  input.value = raw ? Number(raw).toLocaleString("ko-KR") : "";
+  updateHint(input.id);
+  if (input.id === "salary") updateMonthlyInvestHint();
+}
+
+function updateHint(id) {
+  const hint = document.querySelector(`[data-hint-for="${id}"]`);
+  if (!hint) return;
+  const value = getMoney(id); // 항상 원 단위로 환산된 실제 값
+  if (!value) { hint.textContent = ""; return; }
+  if (manWonMode) {
+    // 입력칸엔 만원 단위 숫자가 그대로 보이므로, 힌트에는 환산된 정확한 원화 금액을 보여준다.
+    hint.textContent = `= ${value.toLocaleString("ko-KR")}원`;
+  } else if (value >= 10000) {
+    hint.textContent = `${Math.round(value / 10000).toLocaleString("ko-KR")}만원`;
+  } else {
+    hint.textContent = `${value.toLocaleString("ko-KR")}원`;
+  }
+}
+
+moneyIds.forEach(id => {
+  const input = document.getElementById(id);
+  input.addEventListener("input", () => formatMoneyInput(input));
+  input.addEventListener("blur", () => formatMoneyInput(input));
+});
+
+function updateMonthlyInvestHint() {
+  const salary = getMoney("salary");
+  const rate = getNumber("monthlyInvestRate");
+  const hint = document.getElementById("monthlyInvestHint");
+  if (!salary || !rate) { hint.textContent = ""; return; }
+  const amount = salary * rate / 100;
+  hint.textContent = `현재 월급 기준 월 투자금: ${won(amount)} (${Math.round(amount / 10000).toLocaleString("ko-KR")}만원)`;
+}
+
+document.getElementById("salary").addEventListener("input", updateMonthlyInvestHint);
+document.getElementById("monthlyInvestRate").addEventListener("input", updateMonthlyInvestHint);
+
+// D3: 투자 비율 + 현금 적립 비율 + 생활비 비율 합계를 참고용으로만 보여준다 (강제 제한 없음).
+function updateAllocSummaryHint() {
+  const el = document.getElementById("allocSummaryHint");
+  if (!el) return;
+  const salary = getMoney("salary");
+  if (!salary) { el.textContent = "월급을 입력하면 투자/현금/생활비 비율 합계를 참고로 보여줍니다."; return; }
+  const investRate = getNumber("monthlyInvestRate");
+  const cashRate = getNumber("cashAllocationRate");
+  const expense = getMoney("fixedCost") + getMoney("livingCost");
+  const expenseRate = (expense / salary) * 100;
+  const total = investRate + cashRate + expenseRate;
+  el.textContent = `(참고) 월급 대비 투자 ${investRate.toFixed(1)}% + 현금 적립 ${cashRate.toFixed(1)}% + 생활비(고정비+생활비) ${expenseRate.toFixed(1)}% = 합계 ${total.toFixed(1)}%` +
+    (total > 100 ? " · 100%를 넘으면 그 달은 부족분만큼 부채가 늘어날 수 있습니다." : "");
+}
+
+["salary", "fixedCost", "livingCost", "monthlyInvestRate", "cashAllocationRate"].forEach(id => {
+  document.getElementById(id).addEventListener("input", updateAllocSummaryHint);
+});
+
+document.getElementById("salaryGrowth").addEventListener("input", updateInflationInsight);
+document.getElementById("inflationRateRef").addEventListener("input", updateInflationInsight);
+
+function updateInflationInsight() {
+  const el = document.getElementById("inflationInsight");
+  if (!el) return;
+  const inflation = getNumber("inflationRateRef");
+  const growth = getNumber("salaryGrowth");
+  if (!inflation) { el.textContent = ""; return; }
+  const real = growth - inflation;
+  el.textContent = `연봉 상승률(${growth}%) - 물가상승률(${inflation}%) = 실질 임금 상승률 약 ${real.toFixed(1)}%p (참고용 안내이며, 시뮬레이션 계산에는 반영되지 않습니다)`;
+}
+
+// 결과 카드를 클릭하면 관련 섹션으로 스크롤하고 잠깐 강조 효과를 보여준다 (B5: 시각화 연출).
+function focusFromCard(sectionId, cardId) {
+  const section = document.getElementById(sectionId);
+  if (section) section.scrollIntoView({ behavior: "smooth", block: "center" });
+  const target = cardId ? document.getElementById(cardId) : section;
+  if (target) {
+    target.classList.remove("flash");
+    requestAnimationFrame(() => requestAnimationFrame(() => target.classList.add("flash")));
+  }
+}
+
+function monthLabel(month, currentAge) {
+  if (month === null || month === undefined) return "미달성";
+  const years = Math.floor(month / 12);
+  const remain = month % 12;
+  const age = currentAge + years;
+  if (remain === 0) return `${age}세`;
+  return `${age}세 ${remain}개월`;
+}
+
+/* =========================================================
+   3. 메인 결과 렌더링
+   ========================================================= */
+function resetResults() {
+  ["debtFree", "emergency", "seed", "finalNet", "finalPrincipal", "finalProfit", "finalReturn", "profitOneMonth", "return10", "return30", "profitHalfPrincipal"].forEach(id => {
+    document.getElementById(id).textContent = "-";
+  });
+  document.getElementById("finalAge").textContent = "시뮬레이션 종료 시점";
+  document.getElementById("yearlyTable").innerHTML = "";
+  document.getElementById("insight").textContent = "값을 입력하고 계산하면 변수 변화에 따른 목표 달성 시점을 확인할 수 있습니다.";
+  document.getElementById("compoundTip").textContent = "입력값을 계산하면 복리 효과가 어느 시점부터 눈에 띄는지 표시됩니다.";
+  document.getElementById("impactList").innerHTML = '<div class="scenario-empty">계산하기를 누르면 변수별 영향도가 표시됩니다.</div>';
+  resetRpg();
+  if (chart) { chart.destroy(); chart = null; }
+  if (donutChart) { donutChart.destroy(); donutChart = null; }
+}
+
+function renderMainResult(result, inputs) {
+  const { yearly, final, debtFreeMonth, emergencyMonth, seedMonth, profitOneMonth, return10Month, return30Month, profitHalfPrincipalMonth } = result;
+  const currentAge = inputs.currentAge;
+
+  document.getElementById("debtFree").textContent = monthLabel(debtFreeMonth, currentAge);
+  document.getElementById("emergency").textContent = inputs.emergencyGoal > 0 ? monthLabel(emergencyMonth, currentAge) : "-";
+  document.getElementById("seed").textContent = inputs.seedGoal > 0 ? monthLabel(seedMonth, currentAge) : "-";
+  document.getElementById("finalNet").textContent = shortWon(final.net);
+  document.getElementById("finalAge").textContent = `${final.age}세 예상 순자산`;
+  document.getElementById("finalPrincipal").textContent = shortWon(final.investmentPrincipal);
+  document.getElementById("finalProfit").textContent = shortWon(final.investmentProfit);
+  document.getElementById("finalReturn").textContent = `${final.investmentReturnPct.toFixed(1)}%`;
+  document.getElementById("profitOneMonth").textContent = monthLabel(profitOneMonth, currentAge);
+  document.getElementById("return10").textContent = monthLabel(return10Month, currentAge);
+  document.getElementById("return30").textContent = monthLabel(return30Month, currentAge);
+  document.getElementById("profitHalfPrincipal").textContent = monthLabel(profitHalfPrincipalMonth, currentAge);
+
+  const milestoneMonths = new Set([debtFreeMonth, emergencyMonth, seedMonth].filter(m => m !== null && m !== undefined));
+
+  document.getElementById("yearlyTable").innerHTML = yearly.map(row => `
+    <tr class="${milestoneMonths.has(row.month) ? 'milestone-row' : ''}">
+      <td>${row.age}세</td>
+      <td>${won(row.cash)}</td>
+      <td>${won(row.investmentPrincipal)}</td>
+      <td>${won(row.investmentProfit)}</td>
+      <td>${row.investmentReturnPct.toFixed(1)}%</td>
+      <td>${won(row.invest)}</td>
+      <td>${won(row.debt)}</td>
+      <td><strong>${won(row.net)}</strong></td>
+      <td>Lv.${Math.max(0, Math.floor(row.net / LEVEL_UNIT))}</td>
+    </tr>
+  `).join("");
+
+  const labels = yearly.map(r => `${r.age}세`);
+
+  // C3: 목표선 — 경제적 자유/비상금/시드머니 목표를 그래프 위에 점선으로 표시한다.
+  // 기존 범례 클릭 토글(A5)로 그대로 켜고 끌 수 있도록 일반 데이터셋으로 추가한다.
+  const goalDatasets = [];
+  if (FREEDOM_GOAL > 0) {
+    goalDatasets.push({
+      label: `목표: 경제적 자유(${shortWon(FREEDOM_GOAL)})`,
+      data: yearly.map(() => Math.round(FREEDOM_GOAL)),
+      borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0, borderColor: "#eab308", backgroundColor: "transparent"
+    });
+  }
+  if (inputs.emergencyGoal > 0) {
+    goalDatasets.push({
+      label: `목표: 비상금(${shortWon(inputs.emergencyGoal)})`,
+      data: yearly.map(() => Math.round(inputs.emergencyGoal)),
+      borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0, borderColor: "#0ea5e9", backgroundColor: "transparent"
+    });
+  }
+  if (inputs.seedGoal > 0) {
+    goalDatasets.push({
+      label: `목표: 시드머니(${shortWon(inputs.seedGoal)})`,
+      data: yearly.map(() => Math.round(inputs.seedGoal)),
+      borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0, borderColor: "#22c55e", backgroundColor: "transparent"
+    });
+  }
+
+  const ctx = document.getElementById("netWorthChart").getContext("2d");
+  if (chart) chart.destroy();
+  chart = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        { label: "순자산", data: yearly.map(r => Math.round(r.net)), tension: 0.25, borderColor: "#1f2933", backgroundColor: "transparent" },
+        { label: "현금", data: yearly.map(r => Math.round(r.cash)), tension: 0.25, borderColor: "#0ea5e9", backgroundColor: "transparent" },
+        { label: "투자 원금", data: yearly.map(r => Math.round(r.investmentPrincipal)), tension: 0.25, borderColor: "#f59e0b", backgroundColor: "transparent" },
+        { label: "투자 수익", data: yearly.map(r => Math.round(r.investmentProfit)), tension: 0.25, borderColor: "#7c3aed", backgroundColor: "transparent" },
+        { label: "투자 평가액", data: yearly.map(r => Math.round(r.invest)), tension: 0.25, borderColor: "#22c55e", backgroundColor: "transparent" },
+        { label: "잔여 부채", data: yearly.map(r => Math.round(r.debt)), tension: 0.25, borderColor: "#ef4444", backgroundColor: "transparent" },
+        ...goalDatasets
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { intersect: false, mode: "index" },
+      plugins: {
+        tooltip: { callbacks: { label: (context) => `${context.dataset.label}: ${won(context.raw)}` } },
+        legend: { position: "bottom" }
+      },
+      scales: { y: { ticks: { callback: (value) => shortWon(value) } } }
+    }
+  });
+
+  const donutCtx = document.getElementById("principalProfitChart").getContext("2d");
+  if (donutChart) donutChart.destroy();
+  const principalVal = Math.max(0, Math.round(final.investmentPrincipal));
+  const profitVal = Math.max(0, Math.round(final.investmentProfit));
+  donutChart = new Chart(donutCtx, {
+    type: "doughnut",
+    data: {
+      labels: ["투자 원금", "투자 수익"],
+      datasets: [{ data: [principalVal, profitVal], backgroundColor: ["#f59e0b", "#7c3aed"] }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "bottom" },
+        tooltip: { callbacks: { label: (context) => `${context.label}: ${won(context.raw)}` } }
+      }
+    }
+  });
+
+  const totalInvestEnd = principalVal + profitVal;
+  const profitShare = totalInvestEnd > 0 ? (profitVal / totalInvestEnd * 100) : 0;
+  document.getElementById("donutInsight").innerHTML =
+    totalInvestEnd > 0
+      ? `시뮬레이션 종료 시점 기준 투자 자산의 ${profitShare.toFixed(1)}%가 수익입니다.<br />이 비율이 높아질수록 원금보다 시간이 만든 돈의 비중이 커지고 있다는 뜻입니다.`
+      : "투자 원금이 없어 비중을 계산할 수 없습니다.";
+
+  const monthlyCapacity = final ? (inputs.salary + inputs.sideIncome - inputs.expense) : 0;
+  let insightText = "";
+  if (monthlyCapacity <= 0 && inputs.debt <= 0) {
+    insightText = "현재 입력값 기준으로 월 현금흐름이 부족합니다.<br />지출을 줄이거나 수입을 늘리지 않으면 부채가 증가할 수 있습니다.";
+  } else {
+    insightText = "투자 수익률은 연평균 수익률을 월복리로 환산해 적용합니다.<br />월 투자금은 월급 대비 투자 비율로 계산되기 때문에, 연봉 상승률이 적용되면 월 투자금도 함께 상승합니다.";
+  }
+  document.getElementById("insight").innerHTML = insightText;
+
+  let compoundTip = "";
+  if (final.investmentPrincipal <= 0) {
+    compoundTip = "투자 원금이 없어서 복리 분석을 표시할 수 없습니다.<br />월급 대비 투자 비율과 수익률을 입력해보세요.";
+  } else if (return30Month !== null) {
+    compoundTip = "현재 조건에서는 누적 수익률 30%를 넘는 시점부터 복리 효과가 눈에 더 잘 보입니다.<br />이 구간 이후에는 원금보다 시간이 만드는 수익의 비중이 점점 커집니다.";
+  } else if (return10Month !== null) {
+    compoundTip = "현재 조건에서는 누적 수익률 10% 구간부터 복리 효과를 체감하기 시작합니다.<br />투자 기간을 늘리거나 투자 비율을 높이면 30% 구간 도달 시점이 앞당겨집니다.";
+  } else {
+    compoundTip = "현재 기간 안에서는 복리 효과가 아직 크게 드러나지 않습니다.<br />기간, 수익률, 투자 비율을 조정해 장기 구간을 비교해보세요.";
+  }
+  document.getElementById("compoundTip").innerHTML = compoundTip;
+}
+
+/* =========================================================
+   4. RPG 요소 (레벨 / 퀘스트 / 업적)
+   ========================================================= */
+const LEVEL_UNIT = 10000000; // 1,000만원당 1레벨업 → 경제적 자유 목표(기본 10억) 도달 시 레벨 100과 정확히 맞물림
+
+// 경제적 자유 목표 (25배 법칙 기준). 기본값은 책 예시인 연간 생활비 4,000만원 × 25 = 10억.
+// 실제 사용자의 재무 정보가 아닌 일반화된 예시 목표이며, 모달에서 직접 계산해 바꿀 수 있다.
+let FREEDOM_GOAL = 1000000000;
+let FREEDOM_BASIS_EXPENSE = 40000000;
+let lastResult = null;
+let lastInputs = null;
+
+// 순자산 ÷ 경제적 자유 목표 비율(%)에 따른 진화/전직 단계
+const TIERS = [
+  { max: 10, name: "새싹 모험가", color: "#34d399" },
+  { max: 25, name: "안정 추구자", color: "#0ea5e9" },
+  { max: 50, name: "투자자", color: "#22c55e" },
+  { max: 75, name: "자산가", color: "#7c3aed" },
+  { max: 100, name: "자유 추적자", color: "#f59e0b" },
+  { max: Infinity, name: "경제적 자유 달성자", color: "#eab308" }
+];
+
+function getTierIndex(pct) {
+  for (let i = 0; i < TIERS.length; i++) {
+    if (pct < TIERS[i].max) return i;
+  }
+  return TIERS.length - 1;
+}
+
+function updateFreedomGoalDisplay() {
+  document.getElementById("freedomGoalValue").textContent = shortWon(FREEDOM_GOAL);
+  document.getElementById("freedomGoalNote").textContent =
+    `(25배 법칙 · 연간 생활비 ${shortWon(FREEDOM_BASIS_EXPENSE)} 가정)`;
+}
+
+function renderTierTrack(activeIdx) {
+  const html = TIERS.map((t, i) => {
+    const state = i < activeIdx ? "done" : (i === activeIdx ? "active" : "upcoming");
+    const styleAttr = state === "upcoming" ? "" : ` style="background:${t.color};color:#fff;border-color:${t.color};"`;
+    return `<div class="tier-seg ${state}"${styleAttr}>${state === "done" ? "✓ " : ""}${t.name}</div>`;
+  }).join("");
+  document.getElementById("tierTrack").innerHTML = html;
+}
+
+function openFreedomModal() {
+  document.getElementById("freedomModalOverlay").classList.add("open");
+}
+
+function closeFreedomModal() {
+  document.getElementById("freedomModalOverlay").classList.remove("open");
+}
+
+function openHistoryModal() {
+  document.getElementById("historyModalOverlay").classList.add("open");
+}
+
+function closeHistoryModal() {
+  document.getElementById("historyModalOverlay").classList.remove("open");
+}
+
+function switchHistoryTab(tab) {
+  const isUser = tab === "user";
+  document.getElementById("historyUserView").style.display = isUser ? "" : "none";
+  document.getElementById("historyDevView").style.display = isUser ? "none" : "";
+  document.getElementById("historyTabUser").classList.toggle("active", isUser);
+  document.getElementById("historyTabDev").classList.toggle("active", !isUser);
+}
+
+function openQuestModal() {
+  document.getElementById("questModalOverlay").classList.add("open");
+}
+
+function closeQuestModal() {
+  document.getElementById("questModalOverlay").classList.remove("open");
+}
+
+// 경제적 자유 목표 대비 진행률(%) 기준 세분화 업적. TIERS의 진입 경계값과 동일하게 맞춤.
+const FREEDOM_MILESTONES = [
+  { pct: 10, label: "안정 추구자 진입" },
+  { pct: 25, label: "투자자 진입" },
+  { pct: 50, label: "자산가 진입" },
+  { pct: 75, label: "자유 추적자 진입" },
+  { pct: 100, label: "경제적 자유 달성" }
+];
+
+function getFreedomMilestoneAge(yearly, goal, pct) {
+  if (!goal || goal <= 0) return null;
+  const target = goal * (pct / 100);
+  const row = yearly.find(y => y.net >= target);
+  return row ? row.age : null;
+}
+
+function renderQuestModalList(result, inputs) {
+  const { yearly, debtFreeMonth, emergencyMonth, seedMonth } = result;
+  const currentAge = inputs.currentAge;
+
+  // D5: 퀘스트(비상금 · 시드머니)와 업적(부채 청산 · 경제적 자유 단계)을 그룹으로 분리해서 보여준다.
+  // 업적은 항상 10% → 25% → 50% → 75% → 100% 고정 순서로 정렬한다 (달성 여부와 무관).
+  const questItems = [];
+  const achievementItems = [];
+
+  questItems.push({
+    name: "📦 퀘스트: 비상금 확보",
+    desc: inputs.emergencyGoal > 0 ? `비상금 목표 ${shortWon(inputs.emergencyGoal)}` : "목표 미설정 (자동 달성)",
+    done: inputs.emergencyGoal > 0 ? (emergencyMonth !== null && emergencyMonth !== undefined) : true,
+    achievedAge: inputs.emergencyGoal > 0
+      ? ((emergencyMonth !== null && emergencyMonth !== undefined) ? currentAge + Math.floor(emergencyMonth / 12) : null)
+      : currentAge
+  });
+  questItems.push({
+    name: "🌱 퀘스트: 시드머니 확보",
+    desc: inputs.seedGoal > 0 ? `시드 목표 ${shortWon(inputs.seedGoal)}` : "목표 미설정 (자동 달성)",
+    done: inputs.seedGoal > 0 ? (seedMonth !== null && seedMonth !== undefined) : true,
+    achievedAge: inputs.seedGoal > 0
+      ? ((seedMonth !== null && seedMonth !== undefined) ? currentAge + Math.floor(seedMonth / 12) : null)
+      : currentAge
+  });
+
+  achievementItems.push({
+    name: "⚔️ 업적: 부채 청산",
+    desc: inputs.debt > 0 ? `시작 부채 ${shortWon(inputs.debt)}` : "부채 없음 (자동 달성)",
+    done: debtFreeMonth !== null && debtFreeMonth !== undefined,
+    achievedAge: (debtFreeMonth !== null && debtFreeMonth !== undefined) ? currentAge + Math.floor(debtFreeMonth / 12) : null
+  });
+
+  FREEDOM_MILESTONES.forEach(m => {
+    const achievedAge = getFreedomMilestoneAge(yearly, FREEDOM_GOAL, m.pct);
+    achievementItems.push({
+      name: `🏅 업적: ${m.label} (목표 ${m.pct}%)`,
+      desc: `경제적 자유 목표(${shortWon(FREEDOM_GOAL)})의 ${m.pct}% 도달`,
+      done: achievedAge !== null,
+      achievedAge
+    });
+  });
+
+  const renderItem = (i) => `
+    <div class="quest-modal-item ${i.done ? 'done' : ''}">
+      <div>
+        <div class="qm-name">${i.name}</div>
+        <div class="qm-desc">${i.desc}</div>
+      </div>
+      <div class="qm-status">${i.done ? `${i.achievedAge}세 달성` : '진행중 / 미달성'}</div>
+    </div>
+  `;
+
+  document.getElementById("questModalList").innerHTML =
+    `<div class="quest-modal-group-title">📦 퀘스트</div>` +
+    questItems.map(renderItem).join("") +
+    `<div class="quest-modal-group-title">🏅 업적 (단계 순)</div>` +
+    achievementItems.map(renderItem).join("");
+}
+
+function calcFreedomGoal() {
+  const expense = getMoney("freedomExpenseInput");
+  const resultEl = document.getElementById("freedomResult");
+  const applyBtn = document.getElementById("freedomApplyBtn");
+
+  if (!expense) {
+    resultEl.textContent = "연간 생활비를 입력해주세요.";
+    applyBtn.style.display = "none";
+    return;
+  }
+
+  const needed = expense * 25;
+  const withdrawAmount = needed * 0.04;
+  resultEl.innerHTML =
+    `연간 생활비 ${shortWon(expense)} 기준, 경제적 자유에 필요한 자금은 약 <strong>${shortWon(needed)}</strong>(${won(needed)})입니다.<br />` +
+    `매년 이 금액의 4%인 ${shortWon(withdrawAmount)} 정도만 인출해서 써도, 평균 수익률이 인출률보다 높은 자산에 투자해두면 원금이 줄지 않고 오히려 불어날 가능성이 높습니다.`;
+  applyBtn.style.display = "block";
+  applyBtn.dataset.needed = String(needed);
+  applyBtn.dataset.expense = String(expense);
+}
+
+function applyFreedomGoal() {
+  const applyBtn = document.getElementById("freedomApplyBtn");
+  const needed = Number(applyBtn.dataset.needed || 0);
+  const expense = Number(applyBtn.dataset.expense || 0);
+  if (!needed) return;
+
+  FREEDOM_GOAL = needed;
+  FREEDOM_BASIS_EXPENSE = expense;
+  updateFreedomGoalDisplay();
+  closeFreedomModal();
+
+  document.getElementById("freedomResult").innerHTML =
+    `✅ 적용 완료! 경제적 자유 목표가 <strong>${shortWon(needed)}</strong>로 설정됐습니다. (오른쪽 RPG 카드에서 확인하세요)`;
+
+  const goalLine = document.getElementById("freedomGoalLine");
+  if (goalLine) {
+    goalLine.classList.remove("flash");
+    requestAnimationFrame(() => requestAnimationFrame(() => goalLine.classList.add("flash")));
+    goalLine.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  if (lastResult && lastInputs) renderRpg(lastResult, lastInputs);
+}
+
+function resetRpg() {
+  document.getElementById("rpgLevel").textContent = "0";
+  document.getElementById("levelBadge").style.background = "";
+  document.getElementById("tierName").textContent = "단계 미설정";
+  document.getElementById("tierName").style.color = "";
+  document.getElementById("rpgLevelTitle").textContent = "자산 레벨을 계산하려면 시뮬레이션을 실행하세요";
+  document.getElementById("rpgLevelSub").textContent = "레벨은 1,000만원 순자산마다 1씩 오릅니다.";
+  document.getElementById("rpgXpFill").style.width = "0%";
+  document.getElementById("rpgXpFill").style.background = "";
+  document.getElementById("rpgXpStartLabel").textContent = "LV 0";
+  document.getElementById("rpgXpNextLabel").textContent = "다음 레벨";
+  document.getElementById("tierProgressNote").textContent = "";
+  renderTierTrack(-1);
+
+  ["questEmergency", "achDebt", "questSeed"].forEach(id => {
+    document.getElementById(id).classList.remove("done");
+  });
+  document.getElementById("questEmergencyBadge").textContent = "대기";
+  document.getElementById("questEmergencyFill").style.width = "0%";
+  document.getElementById("questEmergencyFoot").textContent = "비상금 목표를 입력하면 진행도가 표시됩니다.";
+  document.getElementById("achDebtBadge").textContent = "대기";
+  document.getElementById("achDebtFill").style.width = "0%";
+  document.getElementById("achDebtFoot").textContent = "부채가 없으면 이미 달성 상태입니다.";
+  document.getElementById("questSeedBadge").textContent = "대기";
+  document.getElementById("questSeedFill").style.width = "0%";
+  document.getElementById("questSeedFoot").textContent = "시드 목표를 입력하면 진행도가 표시됩니다.";
+  document.getElementById("questModalList").innerHTML = '<div class="scenario-empty">계산하기를 누르면 퀘스트/업적 현황이 표시됩니다.</div>';
+}
+
+function renderRpg(result, inputs) {
+  const { final, debtFreeMonth, emergencyMonth, seedMonth } = result;
+  const currentAge = inputs.currentAge;
+
+  const netWorthEnd = final.net;
+  const level = Math.max(0, Math.floor(netWorthEnd / LEVEL_UNIT));
+  const intoLevel = netWorthEnd - level * LEVEL_UNIT;
+  const xpPct = Math.max(0, Math.min(100, (intoLevel / LEVEL_UNIT) * 100));
+
+  const freedomPct = FREEDOM_GOAL > 0 ? Math.max(0, (netWorthEnd / FREEDOM_GOAL) * 100) : 0;
+  const tierIdx = getTierIndex(freedomPct);
+  const tier = TIERS[tierIdx];
+  const nextTier = TIERS[tierIdx + 1];
+
+  document.getElementById("rpgLevel").textContent = level;
+  document.getElementById("levelBadge").style.background = tier.color;
+  document.getElementById("tierName").textContent = `${tier.name} 단계`;
+  document.getElementById("tierName").style.color = tier.color;
+  document.getElementById("rpgLevelTitle").textContent = `${final.age}세 시점 예상 레벨 ${level} (순자산 ${shortWon(netWorthEnd)})`;
+  document.getElementById("rpgLevelSub").textContent = `다음 레벨까지 ${won(LEVEL_UNIT - intoLevel)} 남음`;
+  document.getElementById("rpgXpFill").style.width = `${xpPct}%`;
+  document.getElementById("rpgXpFill").style.background = tier.color;
+  document.getElementById("rpgXpStartLabel").textContent = `LV ${level}`;
+  document.getElementById("rpgXpNextLabel").textContent = `LV ${level + 1} · ${won(LEVEL_UNIT)} 구간`;
+
+  if (nextTier) {
+    document.getElementById("tierProgressNote").textContent =
+      `경제적 자유 목표(${shortWon(FREEDOM_GOAL)}) 대비 ${freedomPct.toFixed(1)}% 진행 · 다음 단계 '${nextTier.name}'까지 ${Math.max(0, tier.max - freedomPct).toFixed(1)}%p 남음`;
+  } else {
+    document.getElementById("tierProgressNote").textContent =
+      `경제적 자유 목표(${shortWon(FREEDOM_GOAL)})를 이미 달성한 상태입니다. 목표를 더 높여서 다음 모험을 시작해보세요.`;
+  }
+
+  renderTierTrack(tierIdx);
+
+  // 퀘스트: 비상금
+  const emergencyEl = document.getElementById("questEmergency");
+  if (inputs.emergencyGoal > 0) {
+    const lastCash = inputs.cashAllocationRate > 0 ? final.emergencyFund : final.cash;
+    const pct = Math.max(0, Math.min(100, (lastCash / inputs.emergencyGoal) * 100));
+    const done = emergencyMonth !== null && emergencyMonth !== undefined;
+    emergencyEl.classList.toggle("done", done);
+    document.getElementById("questEmergencyBadge").textContent = done ? "완료" : "진행중";
+    document.getElementById("questEmergencyFill").style.width = `${done ? 100 : pct}%`;
+    document.getElementById("questEmergencyFoot").textContent = done
+      ? `${monthLabel(emergencyMonth, currentAge)}에 달성 완료`
+      : `현재 진행도 ${pct.toFixed(0)}% · 기간 내 미달성 예상`;
+  } else {
+    emergencyEl.classList.add("done");
+    document.getElementById("questEmergencyBadge").textContent = "달성";
+    document.getElementById("questEmergencyFill").style.width = "100%";
+    document.getElementById("questEmergencyFoot").textContent = "목표가 설정되지 않아 별도 조건 없이 달성으로 처리됩니다.";
+  }
+
+  // 업적: 부채 청산
+  const debtEl = document.getElementById("achDebt");
+  if (inputs.debt > 0 || result.yearly.some(y => y.debt > 0)) {
+    const startDebt = inputs.debt;
+    const done = debtFreeMonth !== null && debtFreeMonth !== undefined;
+    const paidPct = done ? 100 : Math.max(0, Math.min(100, startDebt > 0 ? (1 - final.debt / startDebt) * 100 : 0));
+    debtEl.classList.toggle("done", done);
+    document.getElementById("achDebtBadge").textContent = done ? "달성" : "진행중";
+    document.getElementById("achDebtFill").style.width = `${paidPct}%`;
+    document.getElementById("achDebtFoot").textContent = done
+      ? `${monthLabel(debtFreeMonth, currentAge)}에 부채 완전 청산 · 이후 매달 상환에 쓰이던 돈이 투자/현금 배분으로 자동 전환됩니다.`
+      : `상환 진행도 ${paidPct.toFixed(0)}% · 기간 내 완전 청산 미예상`;
+  } else {
+    debtEl.classList.add("done");
+    document.getElementById("achDebtBadge").textContent = "달성";
+    document.getElementById("achDebtFill").style.width = "100%";
+    document.getElementById("achDebtFoot").textContent = "부채가 없어 이미 달성 상태입니다.";
+  }
+
+  // 퀘스트: 시드머니
+  const seedEl = document.getElementById("questSeed");
+  if (inputs.seedGoal > 0) {
+    const lastNet = inputs.cashAllocationRate > 0 ? final.seedFund : final.net;
+    const pct = Math.max(0, Math.min(100, (lastNet / inputs.seedGoal) * 100));
+    const done = seedMonth !== null && seedMonth !== undefined;
+    seedEl.classList.toggle("done", done);
+    document.getElementById("questSeedBadge").textContent = done ? "완료" : "진행중";
+    document.getElementById("questSeedFill").style.width = `${done ? 100 : pct}%`;
+    document.getElementById("questSeedFoot").textContent = done
+      ? `${monthLabel(seedMonth, currentAge)}에 달성 완료`
+      : `현재 진행도 ${pct.toFixed(0)}% · 기간 내 미달성 예상`;
+  } else {
+    seedEl.classList.add("done");
+    document.getElementById("questSeedBadge").textContent = "달성";
+    document.getElementById("questSeedFill").style.width = "100%";
+    document.getElementById("questSeedFoot").textContent = "목표가 설정되지 않아 별도 조건 없이 달성으로 처리됩니다.";
+  }
+
+  renderQuestModalList(result, inputs);
+}
+
+/* =========================================================
+   5. 목표 달성 단축 영향도 분석
+   ========================================================= */
+// preferred를 지정하면 그 목표를 우선 사용한다(목표가 아직 0이어도 경제적 자유 목표는 항상 값이 있으므로 그대로 선택됨).
+// preferred가 없거나 해당 목표가 비활성 상태면 시드 → 비상금 → 부채 청산 → 경제적 자유 목표 순으로 자동 선택한다.
+// (경제적 자유 목표는 기본값이 항상 0보다 크기 때문에 다른 목표가 하나도 설정되지 않은 사용자도 항상 비교 결과를 볼 수 있다.)
+function pickGoalMonth(result, inputs, preferred) {
+  const candidates = {
+    seed: inputs.seedGoal > 0 ? { key: "seedMonth", label: "시드머니 목표" } : null,
+    emergency: inputs.emergencyGoal > 0 ? { key: "emergencyMonth", label: "비상금 목표" } : null,
+    debt: inputs.debt > 0 ? { key: "debtFreeMonth", label: "부채 청산" } : null,
+    freedom: inputs.freedomGoal > 0 ? { key: "freedomGoalMonth", label: `경제적 자유 목표(${shortWon(inputs.freedomGoal)})` } : null
+  };
+  if (preferred && candidates[preferred]) return candidates[preferred];
+  return candidates.seed || candidates.emergency || candidates.debt || candidates.freedom || null;
+}
+
+function renderImpactAnalysis(baseResult, baseInputs) {
+  const listEl = document.getElementById("impactList");
+  const goal = pickGoalMonth(baseResult, baseInputs);
+
+  if (!goal) {
+    listEl.innerHTML = '<div class="scenario-empty">비교할 목표(시드머니/비상금/부채/경제적 자유)가 설정되지 않았습니다.<br />목표를 입력하면 영향도가 표시됩니다.</div>';
+    return;
+  }
+
+  const baseMonth = baseResult[goal.key];
+
+  const variations = [
+    { name: "생활비 -20만원", note: "월 고정비+생활비를 20만원 줄였을 때", mutate: i => ({ ...i, expense: Math.max(0, i.expense - 200000) }) },
+    { name: "부업 수입 +30만원", note: "월 부업 수입을 30만원 늘렸을 때", mutate: i => ({ ...i, sideIncome: i.sideIncome + 300000 }) },
+    { name: "투자 비율 +10%p", note: "월급 대비 투자 비율을 10%p 늘렸을 때", mutate: i => ({ ...i, monthlyInvestRate: Math.min(100, i.monthlyInvestRate + 10) }) }
+  ];
+
+  const rows = variations.map(v => {
+    const newInputs = v.mutate(baseInputs);
+    const newResult = runSimulation(newInputs);
+    const newMonth = newResult[goal.key];
+
+    let deltaLabel, deltaClass;
+    if (baseMonth === null || baseMonth === undefined) {
+      if (newMonth === null || newMonth === undefined) {
+        deltaLabel = "여전히 기간 내 미달성"; deltaClass = "flat";
+      } else {
+        deltaLabel = `기간 내 달성으로 전환 (${monthLabel(newMonth, baseInputs.currentAge)})`; deltaClass = "good";
+      }
+    } else if (newMonth === null || newMonth === undefined) {
+      deltaLabel = "변화 없음"; deltaClass = "flat";
+    } else {
+      const delta = baseMonth - newMonth;
+      if (delta > 0) { deltaLabel = `${delta}개월 단축`; deltaClass = "good"; }
+      else if (delta < 0) { deltaLabel = `${Math.abs(delta)}개월 지연`; deltaClass = "bad"; }
+      else { deltaLabel = "변화 없음"; deltaClass = "flat"; }
+    }
+
+    return `
+      <div class="impact-row">
+        <div>
+          <div class="iname">${v.name}</div>
+          <div class="idesc">${v.note} · 기준: ${goal.label}</div>
+        </div>
+        <div class="impact-delta ${deltaClass}">${deltaLabel}</div>
+      </div>
+    `;
+  });
+
+  listEl.innerHTML = rows.join("");
+}
+
+// 이분 탐색: evalFn(delta)가 delta에 대해 단조(클수록 더 빨리 목표 달성)라고 가정하고,
+// predicate를 만족시키는 가장 작은 delta를 찾는다. hi에서도 만족 못 하면 null.
+function binarySearchDelta(evalFn, lo, hi, predicate, iterations = 30) {
+  if (!predicate(evalFn(hi))) return null;
+  let l = lo, h = hi;
+  for (let i = 0; i < iterations; i++) {
+    const mid = (l + h) / 2;
+    if (predicate(evalFn(mid))) h = mid; else l = mid;
+  }
+  return h;
+}
+
+// 단일 변수만으로 목표 단축이 불가능할 때, 생활비/부업수입/투자비율 세 가지를 동시에 같은 비율(t)만큼
+// 조정해보면서 가능한지 찾는다. t=0은 변화 없음, t=1은 세 변수 모두를 각자의 한계치까지 끌어올린 상태.
+function combinedReverseSearch(lastInputs, goal, targetMonth) {
+  const expenseHi = lastInputs.expense;
+  // 부업 수입은 실질적으로 한계가 없을 수 있지만(예: 경매·사업 등 비고정 수입),
+  // 이진 탐색 계산을 위해 충분히 큰 상한선(월 1억원)을 둔다. 실제 "한계"를 의미하는 값이 아니다.
+  const sideIncomeHi = 100000000;
+  const investRateHi = Math.max(0, 100 - lastInputs.monthlyInvestRate);
+
+  const evalFn = (t) => runSimulation({
+    ...lastInputs,
+    expense: Math.max(0, lastInputs.expense - t * expenseHi),
+    sideIncome: lastInputs.sideIncome + t * sideIncomeHi,
+    monthlyInvestRate: Math.min(100, lastInputs.monthlyInvestRate + t * investRateHi)
+  })[goal.key];
+
+  const predicate = (month) => month !== null && month !== undefined && month <= targetMonth;
+  const t = binarySearchDelta(evalFn, 0, 1, predicate);
+  if (t === null) return null;
+
+  return {
+    expenseDelta: t * expenseHi,
+    sideIncomeDelta: t * sideIncomeHi,
+    investRateDelta: t * investRateHi
+  };
+}
+
+// B4: 영향도 분석 양방향화 — "이만큼 변하면 얼마나 당겨지는지"는 기존 영향도 목록이 보여주고,
+// 여기서는 반대로 "이만큼 당기고 싶다"를 입력하면 어떤 변수를 얼마나 조정해야 하는지 역산한다.
+// 입력값이 비어있거나 아직 계산 전이어도 에러처럼 보이지 않도록, 상태별 안내 문구를 항상 최신 입력 기준으로 갱신한다.
+function calcReverseImpact() {
+  const resultEl = document.getElementById("reverseResult");
+  if (!lastResult || !lastInputs) {
+    resultEl.textContent = "먼저 계산하기를 눌러 시뮬레이션을 실행해주세요.";
+    return;
+  }
+  const goalSelectEl = document.getElementById("reverseGoal");
+  const preferredGoal = goalSelectEl && goalSelectEl.value !== "auto" ? goalSelectEl.value : undefined;
+  const goal = pickGoalMonth(lastResult, lastInputs, preferredGoal);
+  if (!goal) {
+    resultEl.textContent = "비교할 목표(시드머니/비상금/부채/경제적 자유)가 설정되지 않아 역산할 수 없습니다.";
+    return;
+  }
+  const baseMonth = lastResult[goal.key];
+  const desired = getNumber("reverseMonths");
+  const varKey = document.getElementById("reverseVar").value;
+
+  // 새 계산이 시작되면 이전에 보여준 "적용하기" 버튼들은 일단 무효화한다.
+  // (밑에서 새 결과를 찾으면 다시 채워준다.)
+  lastReverseCombo = null;
+  lastReverseSingle = null;
+
+  if (!desired || desired <= 0) {
+    resultEl.textContent = "목표를 선택하고, 원하는 단축 기간과 조정할 변수를 선택한 뒤 단축 계산하기를 눌러보세요.";
+    return;
+  }
+  if (baseMonth === null || baseMonth === undefined) {
+    resultEl.textContent = "현재 조건으로는 목표가 시뮬레이션 기간 내에 아예 달성되지 않아 단축 계산을 할 수 없습니다. 왼쪽 \"현재 상태\"의 시뮬레이션 기간을 늘리거나, 다른 변수를 먼저 조정해보세요.";
+    return;
+  }
+
+  const targetMonth = Math.max(0, baseMonth - desired);
+  let lo = 0, hi, evalFn, label, hiLabel;
+
+  if (varKey === "expense") {
+    hi = lastInputs.expense;
+    evalFn = (delta) => runSimulation({ ...lastInputs, expense: Math.max(0, lastInputs.expense - delta) })[goal.key];
+    label = (d) => `생활비(고정비+생활비 합산)를 월 ${won(d)} 줄이면`;
+    hiLabel = `생활비를 0원까지 줄여도(최대 ${won(hi)})`;
+  } else if (varKey === "sideIncome") {
+    // 부업 수입에는 실질적인 상한이 없을 수 있지만(고정 수입이 아닌 사업/경매 등도 가능),
+    // 이진 탐색을 위한 계산상 상한선(월 1억원)일 뿐 실제 한계를 뜻하지 않는다.
+    hi = 100000000;
+    evalFn = (delta) => runSimulation({ ...lastInputs, sideIncome: lastInputs.sideIncome + delta })[goal.key];
+    label = (d) => `부업 수입을 월 ${won(d)} 늘리면`;
+    hiLabel = `부업 수입을 월 ${won(hi)}까지 늘려도`;
+  } else {
+    hi = Math.max(0, 100 - lastInputs.monthlyInvestRate);
+    evalFn = (delta) => runSimulation({ ...lastInputs, monthlyInvestRate: lastInputs.monthlyInvestRate + delta })[goal.key];
+    label = (d) => `투자 비율을 ${d.toFixed(1)}%p 늘리면`;
+    hiLabel = `투자 비율을 100%까지 늘려도(+${hi.toFixed(1)}%p)`;
+  }
+
+  const predicate = (month) => month !== null && month !== undefined && month <= targetMonth;
+  const delta = binarySearchDelta(evalFn, lo, hi, predicate);
+
+  if (delta !== null) {
+    lastReverseSingle = { varKey, delta };
+    resultEl.innerHTML =
+      `${label(delta)} ${goal.label} 달성 시점이 약 ${desired}개월 앞당겨집니다 (목표 도달 약 ${monthLabel(targetMonth, lastInputs.currentAge)}).<br />` +
+      `<button type="button" class="ghost reverse-apply-btn" onclick="applyReverseSingle()">이 변경 적용하기</button>`;
+    return;
+  }
+
+  // 이 변수 하나로는 한계치까지 조정해도 부족함 — 복리 효과상 자연스러운 한계일 수 있다.
+  // 세 변수를 동시에 조정하는 조합으로 가능한지 한 번 더 찾아본다.
+  const combo = combinedReverseSearch(lastInputs, goal, targetMonth);
+  if (combo) {
+    lastReverseCombo = combo;
+    resultEl.innerHTML =
+      `${hiLabel} 이 변수 하나만으로는 ${desired}개월 단축이 어려워요. 이건 코드 문제가 아니라, 시간이 갈수록 변화의 효과가 누적되는 복리 구조상 자연스러운 한계예요.<br />` +
+      `다만 생활비 월 ${won(combo.expenseDelta)} 줄이기 + 부업 수입 월 ${won(combo.sideIncomeDelta)} 늘리기 + 투자 비율 ${combo.investRateDelta.toFixed(1)}%p 늘리기를 <strong>동시에</strong> 적용하면, ${goal.label} 달성이 약 ${desired}개월 앞당겨질 수 있어요 (목표 도달 약 ${monthLabel(targetMonth, lastInputs.currentAge)}).<br />` +
+      `<button type="button" class="ghost reverse-apply-btn" onclick="applyReverseCombo()">이 조합 적용하기</button>`;
+  } else {
+    resultEl.innerHTML =
+      `생활비·부업 수입·투자 비율을 모두 한계치까지 동시에 조정해도 ${desired}개월 단축은 현재 조건에서 어려워요. 코드 오류가 아니라 현실적인 한계예요.<br />` +
+      `시뮬레이션 기간을 늘리거나, 목표 금액 자체를 조정하거나, 더 작은 단축 기간으로 다시 시도해보세요.`;
+  }
+}
+
+// "이 조합 적용하기" — 역산 결과로 찾은 추천 조합(생활비/부업 수입/투자 비율)을
+// 왼쪽 입력 패널에 직접 반영하고 시뮬레이션을 다시 돌린다.
+// 생활비 감소분은 변동성이 큰 "생활비" 칸에서 먼저 빼고, 모자라면 "고정비" 칸에서 나머지를 뺀다.
+// "이 변경 적용하기" — 단일 변수 조정만으로 목표 단축이 가능했을 때,
+// 그 결과(delta)를 왼쪽 입력 패널에 바로 반영하고 시뮬레이션을 다시 돌린다.
+let lastReverseSingle = null;
+function applyReverseSingle() {
+  if (!lastReverseSingle || !lastInputs) return;
+  const { varKey, delta } = lastReverseSingle;
+  const touchedIds = [];
+
+  if (varKey === "expense") {
+    const livingCost = getMoney("livingCost");
+    const fixedCost = getMoney("fixedCost");
+    const livingCut = Math.min(livingCost, delta);
+    const fixedCut = Math.max(0, delta - livingCut);
+    setMoneyValue("livingCost", Math.max(0, livingCost - livingCut));
+    setMoneyValue("fixedCost", Math.max(0, fixedCost - fixedCut));
+    touchedIds.push("livingCost", "fixedCost");
+  } else if (varKey === "sideIncome") {
+    setMoneyValue("sideIncome", getMoney("sideIncome") + delta);
+    touchedIds.push("sideIncome");
+  } else {
+    const investEl = document.getElementById("monthlyInvestRate");
+    investEl.value = Math.min(100, getNumber("monthlyInvestRate") + delta).toFixed(1);
+    updateMonthlyInvestHint();
+    touchedIds.push("monthlyInvestRate");
+  }
+
+  simulate();
+  calcReverseImpact();
+
+  touchedIds.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.remove("flash");
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("flash")));
+  });
+  document.getElementById(touchedIds[0]).scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+let lastReverseCombo = null;
+function applyReverseCombo() {
+  if (!lastReverseCombo || !lastInputs) return;
+  const combo = lastReverseCombo;
+
+  const livingCost = getMoney("livingCost");
+  const fixedCost = getMoney("fixedCost");
+  const livingCut = Math.min(livingCost, combo.expenseDelta);
+  const fixedCut = Math.max(0, combo.expenseDelta - livingCut);
+  setMoneyValue("livingCost", Math.max(0, livingCost - livingCut));
+  setMoneyValue("fixedCost", Math.max(0, fixedCost - fixedCut));
+  setMoneyValue("sideIncome", getMoney("sideIncome") + combo.sideIncomeDelta);
+
+  const investEl = document.getElementById("monthlyInvestRate");
+  investEl.value = Math.min(100, getNumber("monthlyInvestRate") + combo.investRateDelta).toFixed(1);
+  updateMonthlyInvestHint();
+
+  simulate();
+  calcReverseImpact();
+
+  ["livingCost", "fixedCost", "sideIncome", "monthlyInvestRate"].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.remove("flash");
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("flash")));
+  });
+  document.getElementById("livingCost").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+let reverseImpactDebounceTimer = null;
+function scheduleReverseImpactAuto() {
+  clearTimeout(reverseImpactDebounceTimer);
+  reverseImpactDebounceTimer = setTimeout(calcReverseImpact, 350);
+}
+
+// 단축 기간 입력/변수 선택/목표 선택이 바뀔 때마다 버튼 클릭 없이 자동으로 재계산한다.
+// 입력칸을 지웠을 때도 즉시 안내 문구로 갱신되도록(이전 결과가 그대로 남아있지 않도록) 같은 핸들러를 사용한다.
+document.getElementById("reverseMonths").addEventListener("input", scheduleReverseImpactAuto);
+document.getElementById("reverseVar").addEventListener("change", calcReverseImpact);
+document.getElementById("reverseGoal").addEventListener("change", calcReverseImpact);
+
+/* =========================================================
+   6. 시나리오 저장 / 불러오기
+   ========================================================= */
+const SCENARIO_KEY = "assetSimScenariosV6";
+let memoryScenarios = []; // localStorage를 쓸 수 없는 환경(파일 보안 정책 등)을 위한 대체 저장소
+
+function loadScenarios() {
+  try {
+    return JSON.parse(localStorage.getItem(SCENARIO_KEY) || "[]");
+  } catch (e) {
+    return memoryScenarios;
+  }
+}
+
+function persistScenarios(list) {
+  try {
+    localStorage.setItem(SCENARIO_KEY, JSON.stringify(list));
+  } catch (e) {
+    memoryScenarios = list;
+  }
+}
+
+function saveScenario() {
+  const nameInput = document.getElementById("scenarioName");
+  const name = nameInput.value.trim() || `시나리오 ${new Date().toLocaleDateString("ko-KR")}`;
+  const inputs = readInputs();
+  const list = loadScenarios();
+  list.push({ id: Date.now(), name, inputs });
+  persistScenarios(list);
+  nameInput.value = "";
+  renderScenarioList();
+}
+
+function deleteScenario(id) {
+  const list = loadScenarios().filter(s => s.id !== id);
+  persistScenarios(list);
+  renderScenarioList();
+}
+
+function loadScenario(id) {
+  const list = loadScenarios();
+  const found = list.find(s => s.id === id);
+  if (!found) return;
+  applyInputs(found.inputs);
+  simulate();
+}
+
+function renderScenarioList() {
+  const list = loadScenarios();
+  const el = document.getElementById("scenarioList");
+  if (list.length === 0) {
+    el.innerHTML = '<div class="scenario-empty">아직 저장된 시나리오가 없습니다.</div>';
+    return;
+  }
+  // 같은 이름으로 여러 번 저장해도 어느 게 최신인지 알 수 있도록, 저장 시각을 표시하고
+  // 최근 저장한 항목이 맨 위로 오도록 정렬한다(id가 Date.now()라 클수록 최신).
+  const sorted = [...list].sort((a, b) => b.id - a.id);
+  el.innerHTML = sorted.map((s, idx) => {
+    const net = (s.inputs.cash || 0) + (s.inputs.investment || 0) - (s.inputs.debt || 0);
+    const savedAt = new Date(s.id).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    const latestBadge = idx === 0 ? '<span class="badge-latest">최신</span> ' : "";
+    return `
+      <div class="scenario-row">
+        <div>
+          <div class="sname">${latestBadge}${s.name}</div>
+          <div class="smeta">${savedAt} 저장 · 월급 ${shortWon(s.inputs.salary || 0)} · 투자비율 ${s.inputs.monthlyInvestRate || 0}% · 현재 순자산 ${shortWon(net)}</div>
+        </div>
+        <div class="sbtns">
+          <button onclick="loadScenario(${s.id})">불러오기</button>
+          <button class="secondary" onclick="deleteScenario(${s.id})">삭제</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+/* =========================================================
+   7. 연봉 상승 시나리오 비교
+   ========================================================= */
+function compareSalary() {
+  const baseInputs = readInputs();
+  const wrap = document.getElementById("salaryCompareWrap");
+  const note = document.getElementById("salaryCompareNote");
+  wrap.style.display = "block";
+  note.style.display = "block";
+
+  const scenarios = [
+    { label: "현재 월급", mutate: i => i },
+    { label: "월급 +50만원", mutate: i => ({ ...i, salary: i.salary + 500000 }) },
+    { label: "월급 +100만원", mutate: i => ({ ...i, salary: i.salary + 1000000 }) }
+  ];
+
+  const results = scenarios.map(s => ({ label: s.label, result: runSimulation(s.mutate({ ...baseInputs })) }));
+  const labels = results[0].result.yearly.map(r => `${r.age}세`);
+
+  const ctx = document.getElementById("salaryCompareChart").getContext("2d");
+  if (salaryChart) salaryChart.destroy();
+  salaryChart = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels,
+      datasets: results.map((r, idx) => ({
+        label: r.label,
+        data: r.result.yearly.map(row => Math.round(row.net)),
+        tension: 0.25,
+        borderColor: ["#1f2933", "#f59e0b", "#7c3aed"][idx],
+        backgroundColor: "transparent"
+      }))
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        tooltip: { callbacks: { label: (context) => `${context.dataset.label}: ${won(context.raw)}` } },
+        legend: { position: "bottom" }
+      },
+      scales: { y: { ticks: { callback: (value) => shortWon(value) } } }
+    }
+  });
+
+  const base = results[0].result.final.net;
+  const plus50 = results[1].result.final.net;
+  const plus100 = results[2].result.final.net;
+  note.textContent = `월급이 50만원 오르면 최종 순자산이 ${shortWon(plus50 - base)} 늘고, 100만원 오르면 ${shortWon(plus100 - base)} 늘어나는 것으로 추정됩니다. (연봉 상승률, 투자 비율 등 다른 변수는 동일하게 유지)`;
+}
+
+/* =========================================================
+   8. 메인 실행 흐름
+   ========================================================= */
+function simulate() {
+  const inputs = readInputs();
+  const result = runSimulation(inputs);
+  lastResult = result;
+  lastInputs = inputs;
+
+  renderMainResult(result, inputs);
+  renderRpg(result, inputs);
+  renderImpactAnalysis(result, inputs);
+}
+
+function clearAll() {
+  document.querySelectorAll("input").forEach(input => input.value = "");
+  document.getElementById("savingsPriority").value = "emergency_first";
+  document.getElementById("reverseVar").value = "expense";
+  document.getElementById("reverseGoal").value = "auto";
+  document.getElementById("reverseResult").textContent = "목표를 선택하고, 원하는 단축 기간과 조정할 변수를 선택한 뒤 단축 계산하기를 눌러보세요.";
+  lastReverseCombo = null;
+  lastReverseSingle = null;
+  portfolio = [{ name: "투자 1", allocation: 100, returnRate: 7 }];
+  renderPortfolioInputs();
+  document.getElementById("inflationInsight").textContent = "";
+  document.querySelectorAll(".hint").forEach(hint => hint.textContent = "");
+  document.getElementById("monthlyInvestHint").textContent = "";
+  document.getElementById("freedomResult").textContent = "연간 생활비를 입력하고 자유 목표 계산하기를 눌러보세요.";
+  document.getElementById("freedomApplyBtn").style.display = "none";
+  updateAllocSummaryHint();
+  document.getElementById("salaryCompareWrap").style.display = "none";
+  document.getElementById("salaryCompareNote").style.display = "none";
+  if (salaryChart) { salaryChart.destroy(); salaryChart = null; }
+  lastResult = null;
+  lastInputs = null;
+  resetResults();
+}
+
+try {
+  renderScenarioList();
+} catch (e) {
+  console.warn("시나리오 목록을 불러오지 못했습니다.", e);
+}
+
+updateFreedomGoalDisplay();
+renderTierTrack(-1);
+renderPortfolioInputs();
+</script>
+</body>
+</html>
